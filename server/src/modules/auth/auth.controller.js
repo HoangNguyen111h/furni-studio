@@ -8,7 +8,7 @@ function setRefreshCookie(res, token, expiresAt) {
   res.cookie(REFRESH_COOKIE, token, {
     httpOnly: true,
     secure: env.isProd,
-    sameSite: 'lax',
+    sameSite: env.isProd ? 'none' : 'lax',
     expires: expiresAt,
     path: '/api/v1/auth',
   });
@@ -47,7 +47,12 @@ export async function refresh(req, res, next) {
 export async function logout(req, res, next) {
   try {
     await service.logout(req.cookies?.[REFRESH_COOKIE]);
-    res.clearCookie(REFRESH_COOKIE, { path: '/api/v1/auth' });
+    res.clearCookie(REFRESH_COOKIE, {
+      path: '/api/v1/auth',
+      httpOnly: true,
+      secure: env.isProd,
+      sameSite: env.isProd ? 'none' : 'lax',
+    });
     return sendSuccess(res, { loggedOut: true });
   } catch (err) {
     return next(err);
