@@ -1,0 +1,1 @@
+ALTER TABLE coupons ADD COLUMN apply_to VARCHAR(32) NOT NULL DEFAULT 'ORDER' AFTER discount_type;

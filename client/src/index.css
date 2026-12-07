@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #B49A7A;
+  --color-on-accent: #252824;
+  --color-primary: #53634F;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #E4ECE1;
+  --color-on-primary-container: #253423;
+  --color-secondary: #705B3F;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #F5ECE0;
+  --color-on-secondary-container: #3F2D15;
+  --color-background: #F8F6F2;
+  --color-on-background: #252824;
+  --color-surface: #F8F6F2;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F3EFE8;
+  --color-surface-container: #EDE8DF;
+  --color-surface-container-high: #E6E0D5;
+  --color-surface-container-highest: #DFD8CC;
+  --color-on-surface: #252824;
+  --color-on-surface-variant: #585B54;
+  --color-outline: #747871;
+  --color-outline-variant: #DDD7CC;
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #93000A;
+  --color-success: #3A6847;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #E4F6DC;
+  --color-on-success-container: #111F0F;
+  --color-warning: #875207;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FFDCBC;
+  --color-on-warning-container: #2C1700;
+
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-md: 12px;
+  --radius-full: 9999px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section-sm: 48px;
+  --spacing-section-lg: 80px;
+  --spacing-page-margin: 64px;
+
+  --font-display: "Lora", Georgia, serif;
+  --font-headline: "Lora", Georgia, serif;
+  --font-title: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-label: "Be Vietnam Pro", system-ui, sans-serif;
+
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg-mobile: 32px;
+  --text-display-lg-mobile--line-height: 40px;
+  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 44px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg-mobile: 26px;
+  --text-headline-lg-mobile--line-height: 34px;
+  --text-headline-lg-mobile--letter-spacing: -0.15px;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 26px;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 18px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.4px;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+@layer components {
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+
+  @media (min-width: 1024px) {
+    .container {
+      padding: 0 64px;
+    }
+  }
+
+  .main {
+    padding: 32px 0 64px;
+  }
+
+  .card {
+    background: var(--color-surface-container-lowest);
+    border: 1px solid var(--color-outline-variant);
+    border-radius: var(--radius-md);
+    padding: 24px;
+  }
+
+  .card-interactive {
+    display: block;
+    background: var(--color-surface-container-lowest);
+    border: 1px solid var(--color-outline-variant);
+    border-radius: var(--radius-md);
+    padding: 24px;
+    transition: border-color 150ms ease-out;
+  }
+
+  .card-interactive:hover {
+    border-color: var(--color-primary);
+  }
+
+  .catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 24px;
+  }
+
+  .row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease-out;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--color-on-primary-container);
+  }
+
+  .btn-outline {
+    background: var(--color-surface-container-lowest);
+    color: var(--color-on-surface);
+    border-color: var(--color-outline-variant);
+  }
+
+  .btn-outline:hover:not(:disabled) {
+    background: var(--color-surface-container-low);
+  }
+
+  .input,
+  .select {
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--color-outline-variant);
+    border-radius: var(--radius);
+    background: var(--color-surface-container-lowest);
+    color: var(--color-on-surface);
+    font-size: 14px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--color-surface-container);
+    color: var(--color-on-surface);
+  }
+
+  .badge-accent {
+    background: var(--color-secondary-container);
+    color: var(--color-on-secondary-container);
+  }
+
+  .muted {
+    color: var(--color-on-surface-variant);
+    font-size: 13px;
+  }
+
+  .error-text {
+    color: var(--color-error);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .table th,
+  .table td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--color-outline-variant);
+  }
+}
