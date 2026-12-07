@@ -2,7 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
+import { openApiSpec } from './config/swagger.js';
 import { pingDb } from './config/db.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { apiRateLimiter } from './middleware/limits.js';
@@ -55,6 +57,10 @@ export function createApp() {
       db,
     });
   });
+
+  // Swagger API Docs
+  app.get('/api-docs.json', (_req, res) => res.json(openApiSpec));
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, { customSiteTitle: 'FURNI STUDIO API Docs' }));
 
   const v1 = express.Router();
 
