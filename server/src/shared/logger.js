@@ -14,6 +14,9 @@ const REDACTED_KEYS = new Set([
 
 const IS_TEST_RUNNER = process.argv.some((arg) => arg.includes('tests'));
 
+/**
+ * Ẩn các trường nhạy cảm (mật khẩu, token, secret...) trước khi ghi log.
+ */
 export function redactObject(value) {
   if (value === null || value === undefined) return value;
   if (Array.isArray(value)) return value.map(redactObject);
@@ -48,6 +51,7 @@ function formatReadable(level, message, safeMeta) {
 
 function writeLog(level, message, meta = {}) {
   const safeMeta = redactObject(meta);
+  // Dùng log dạng đọc dễ ở dev; chuyển sang JSON có cấu trúc ở production hoặc test
   const usePretty = process.env.NODE_ENV !== 'production' && !IS_TEST_RUNNER;
   const output = usePretty
     ? formatReadable(level, message, safeMeta)
@@ -65,6 +69,9 @@ function writeLog(level, message, meta = {}) {
   }
 }
 
+/**
+ * Logger ứng dụng tự động che dữ liệu nhạy cảm cho info, warn và error.
+ */
 export const logger = {
   info: (message, meta) => writeLog('info', message, meta),
   warn: (message, meta) => writeLog('warn', message, meta),

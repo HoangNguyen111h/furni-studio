@@ -5,6 +5,11 @@ import { useNotification } from '../../app/NotificationContext.jsx';
 import { apiRequest } from '../../services/api.js';
 import { getRoleLabel } from '../../services/labels.js';
 
+/**
+ * Trang hội thoại trao đổi phiếu hỗ trợ dùng chung cho khách hàng và nhân viên quản trị.
+ * @param {object} [props]
+ * @param {boolean} [props.admin=false] - Bật chế độ quản trị để gọi endpoint `/admin/support/...` và quay về danh sách admin.
+ */
 export function SupportThreadPage({ admin = false }) {
   const { id } = useParams();
   const { user } = useAuth();
@@ -21,6 +26,7 @@ export function SupportThreadPage({ admin = false }) {
   const endRef = useRef(null);
 
   const refresh = useCallback(async ({ silent = false } = {}) => {
+    // Khi làm mới sau khi gửi tin, giữ nguyên danh sách đang xem thay vì bật lại trạng thái loading toàn khung.
     if (!silent) setLoading(true);
     try {
       const res = await apiRequest(path);

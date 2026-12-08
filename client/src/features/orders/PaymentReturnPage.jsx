@@ -4,6 +4,7 @@ import { useCart } from '../../app/CartContext.jsx';
 import { apiRequest } from '../../services/api.js';
 import { getStatusMeta, ORDER_STATUS_META, PAYMENT_STATUS_LABELS } from './orderLabels.js';
 
+/** Trang tiếp nhận kết quả trả về từ cổng thanh toán VNPay và polling trạng thái giao dịch. */
 export function PaymentReturnPage() {
   const [params] = useSearchParams();
   const { refreshCart } = useCart();
@@ -21,6 +22,7 @@ export function PaymentReturnPage() {
       apiRequest(`/payments/vnpay/result?ref=${encodeURIComponent(ref)}`)
         .then((res) => {
           setResult(res.data);
+          // Dừng polling ngay khi IPN từ VNPay đã cập nhật kết quả cuối cùng (PAID hoặc FAILED).
           if (res.data.payment_status !== 'PENDING') {
             clearInterval(timer);
             if (res.data.payment_status === 'PAID') refreshCart();
@@ -30,6 +32,7 @@ export function PaymentReturnPage() {
           setError(err.message);
           clearInterval(timer);
         });
+    // Giới hạn tối đa 20 lần kiểm tra (khoảng 60 giây) để tránh polling vô hạn nếu IPN chậm.
     const timer = setInterval(() => {
       if (++attempts >= 20) clearInterval(timer);
       else check();

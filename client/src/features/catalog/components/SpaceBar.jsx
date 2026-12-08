@@ -6,6 +6,7 @@ const SPACES = [
   { value: 'HOME_OFFICE', label: 'Phòng làm việc', icon: 'desk', desc: 'Bàn làm việc, ghế, kệ sách' },
 ];
 
+/** Thanh chọn nhanh không gian sống ở đầu trang danh mục. */
 export function SpaceBar({ value, onChange }) {
   return (
     <section className="mb-gutter-xl">

@@ -17,6 +17,12 @@ const VARIANT_STYLES = {
   },
 };
 
+/**
+ * Hiển thị danh sách thông báo toast nổi ở góc trên bên phải màn hình.
+ * @param {object} props
+ * @param {Array<{id: string, type?: string, title?: string, message: string}>} props.items
+ * @param {(id: string) => void} props.onDismiss
+ */
 export function NotificationPopup({ items, onDismiss }) {
   if (!items || items.length === 0) return null;
 

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { getStatusMeta } from '../../orders/orderLabels.js';
 
+/**
+ * Bảng ánh xạ các trạng thái tiếp theo hợp lệ từ trạng thái hiện tại của đơn hàng.
+ */
 export const NEXT_ORDER_STATUS = {
   PENDING_CONFIRMATION: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PREPARING', 'CANCELLED'],
@@ -10,6 +13,9 @@ export const NEXT_ORDER_STATUS = {
   DELIVERED: ['COMPLETED'],
 };
 
+/**
+ * Nhãn nút thao tác tương ứng với từng trạng thái đích của đơn hàng.
+ */
 export const ORDER_ACTION_LABELS = {
   CONFIRMED: 'Xác nhận đơn',
   PREPARING: 'Chuẩn bị hàng',
@@ -20,10 +26,23 @@ export const ORDER_ACTION_LABELS = {
   CANCELLED: 'Hủy đơn',
 };
 
+/**
+ * Kiểm tra bước chuyển trạng thái có bắt buộc nhập lý do hay không.
+ * @param {string} fromStatus Trạng thái hiện tại của đơn.
+ * @param {string} toStatus Trạng thái muốn chuyển tới.
+ * @returns {boolean}
+ */
 export function needsTransitionReason(fromStatus, toStatus) {
-  return ['CANCELLED', 'DELIVERY_FAILED'].includes(toStatus) || (toStatus === 'CANCELLED' && fromStatus === 'DELIVERY_FAILED');
+  return (
+    ['CANCELLED', 'DELIVERY_FAILED'].includes(toStatus) ||
+    (toStatus === 'CANCELLED' && fromStatus === 'DELIVERY_FAILED')
+  );
 }
 
+/**
+ * Hộp thoại nhập lý do chuyển trạng thái đơn hàng (hủy đơn, giao thất bại)
+ * và xác nhận hoàn hàng về kho khi hủy đơn giao thất bại.
+ */
 export function OrderTransitionModal({ transition, busy, onClose, onConfirm }) {
   const [reason, setReason] = useState('');
   const [receivedBack, setReceivedBack] = useState(false);

@@ -68,11 +68,18 @@ const ROUTE_TITLES = [
 ];
 
 const TAB_BY_ROUTE = {
-  '/admin/products': 'products', '/admin/inventory': 'inventory',
-  '/admin/orders': 'orders', '/admin/returns': 'returns',
-  '/admin/payments': 'payments', '/admin/support': 'operations',
+  '/admin/products': 'products',
+  '/admin/inventory': 'inventory',
+  '/admin/orders': 'orders',
+  '/admin/returns': 'returns',
+  '/admin/payments': 'payments',
+  '/admin/support': 'operations',
 };
 
+/**
+ * Khung bố cục chính cho toàn bộ khu vực quản trị, gồm thanh điều hướng bên trái,
+ * thanh tiêu đề và đồng bộ bộ đếm việc mới chưa xem theo từng phân hệ.
+ */
 export function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -80,34 +87,57 @@ export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [workQueue, setWorkQueue] = useState(null);
   const [seenUnavailable, setSeenUnavailable] = useState(false);
-  const currentTab = Object.entries(TAB_BY_ROUTE).find(([route]) => location.pathname.startsWith(route))?.[1];
+  const currentTab = Object.entries(TAB_BY_ROUTE).find(([route]) =>
+    location.pathname.startsWith(route)
+  )?.[1];
 
   useEffect(() => {
     let live = true;
     let unavailable = false;
     setSeenUnavailable(false);
-    const refresh = () => apiRequest('/admin/work-queue').then((res) => {
-      if (live && !unavailable) setWorkQueue((previous) => JSON.stringify(previous) === JSON.stringify(res.data) ? previous : res.data);
-    }).catch(() => {});
+
+    const refresh = () =>
+      apiRequest('/admin/work-queue')
+        .then((res) => {
+          // Chỉ cập nhật state khi dữ liệu thay đổi để tránh re-render không cần thiết.
+          if (live && !unavailable) {
+            setWorkQueue((previous) =>
+              JSON.stringify(previous) === JSON.stringify(res.data) ? previous : res.data
+            );
+          }
+        })
+        .catch(() => {});
+
     const acknowledge = async () => {
       if (currentTab && !unavailable) {
-        try { await apiRequest(`/admin/work-queue/${currentTab}/seen`, { method: 'POST' }); }
-        catch (err) {
+        try {
+          await apiRequest(`/admin/work-queue/${currentTab}/seen`, { method: 'POST' });
+        } catch (err) {
+          // Nếu backend chưa có endpoint đánh dấu đã xem thì ẩn cảnh báo đồng bộ.
           if (err.status === 404) {
             unavailable = true;
-            if (live) { setSeenUnavailable(true); setWorkQueue(null); }
+            if (live) {
+              setSeenUnavailable(true);
+              setWorkQueue(null);
+            }
           }
         }
       }
       if (live) refresh();
     };
+
     acknowledge();
     const timer = setInterval(refresh, 45000);
     window.addEventListener('admin:work-queue-updated', refresh);
-    return () => { live = false; clearInterval(timer); window.removeEventListener('admin:work-queue-updated', refresh); };
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener('admin:work-queue-updated', refresh);
+    };
   }, [currentTab, user?.id]);
 
-  const combine = (first, second) => first == null && second == null ? null : (first || 0) + (second || 0);
+  const combine = (first, second) =>
+    first == null && second == null ? null : (first || 0) + (second || 0);
   const queueByRoute = {
     '/admin/products': workQueue?.products,
     '/admin/inventory': combine(workQueue?.low_stock, workQueue?.stock_documents),
@@ -164,28 +194,45 @@ export function AdminLayout() {
           </div>
 
           <nav aria-label="Menu quản trị" className="p-gutter-md flex flex-col gap-gutter-lg">
-            {NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => (!item.adminOnly || user?.role === 'ADMIN') && canAccess(user, item.permission)) })).filter((group) => group.items.length).map((group) => (
-              <div key={group.heading} className="flex flex-col gap-1">
-                <span className="px-3 pb-1 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                  {group.heading}
-                </span>
-                {group.items.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    onClick={() => setMobileOpen(false)}
-                    className={linkClass}
-                  >
-                    <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span className="flex-1">{item.label}</span>
-                    {queueByRoute[item.to] > 0 && currentTab !== TAB_BY_ROUTE[item.to] && <span title="Việc mới chưa xem" aria-label={`${queueByRoute[item.to]} việc mới chưa xem`} className="text-label-sm tabular-nums rounded-full px-2 py-0.5 bg-primary-container text-on-primary-container">{queueByRoute[item.to]}</span>}
-                  </NavLink>
-                ))}
-              </div>
-            ))}
+            {NAV_GROUPS.map((group) => ({
+              ...group,
+              items: group.items.filter(
+                (item) =>
+                  (!item.adminOnly || user?.role === 'ADMIN') &&
+                  canAccess(user, item.permission)
+              ),
+            }))
+              .filter((group) => group.items.length)
+              .map((group) => (
+                <div key={group.heading} className="flex flex-col gap-1">
+                  <span className="px-3 pb-1 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                    {group.heading}
+                  </span>
+                  {group.items.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setMobileOpen(false)}
+                      className={linkClass}
+                    >
+                      <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <span className="flex-1">{item.label}</span>
+                      {queueByRoute[item.to] > 0 && currentTab !== TAB_BY_ROUTE[item.to] && (
+                        <span
+                          title="Việc mới chưa xem"
+                          aria-label={`${queueByRoute[item.to]} việc mới chưa xem`}
+                          className="text-label-sm tabular-nums rounded-full px-2 py-0.5 bg-primary-container text-on-primary-container"
+                        >
+                          {queueByRoute[item.to]}
+                        </span>
+                      )}
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
           </nav>
         </div>
 
@@ -247,7 +294,14 @@ export function AdminLayout() {
         </header>
 
         <main className="flex-1 p-gutter-md lg:p-gutter-lg w-full">
-          {seenUnavailable && <p className="mb-4 rounded-lg bg-warning-container px-4 py-3 text-body-sm text-on-warning-container" role="status">Backend đang chạy phiên bản cũ: hãy chạy migration và khởi động lại backend để bật số việc mới chưa xem.</p>}
+          {seenUnavailable && (
+            <p
+              className="mb-4 rounded-lg bg-warning-container px-4 py-3 text-body-sm text-on-warning-container"
+              role="status"
+            >
+              Backend đang chạy phiên bản cũ: hãy chạy migration và khởi động lại backend để bật số việc mới chưa xem.
+            </p>
+          )}
           <Outlet />
         </main>
       </div>

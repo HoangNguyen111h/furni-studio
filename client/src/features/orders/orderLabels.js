@@ -1,9 +1,11 @@
 import { resolveMediaUrl } from '../../services/media.js';
 
+/** Trả về URL ảnh sản phẩm đã tối ưu hoặc ảnh mặc định nếu thiếu. */
 export function getProductImageUrl(publicId, version) {
   return resolveMediaUrl(publicId, version, { fallback: '/images/cat-sofa.jpg' });
 }
 
+/** Bản đồ nhãn, icon và lớp CSS badge cho các trạng thái đơn hàng. */
 export const ORDER_STATUS_META = Object.freeze({
   PENDING_PAYMENT: { label: 'Chờ thanh toán', icon: 'payments', badgeClass: 'bg-warning-container text-on-warning-container' },
   PENDING_CONFIRMATION: { label: 'Chờ xác nhận', icon: 'hourglass_top', badgeClass: 'bg-warning-container text-on-warning-container' },
@@ -16,6 +18,7 @@ export const ORDER_STATUS_META = Object.freeze({
   CANCELLED: { label: 'Đã hủy', icon: 'cancel', badgeClass: 'bg-error-container text-on-error-container' },
 });
 
+/** Bản đồ nhãn và lớp CSS badge cho các trạng thái yêu cầu trả hàng. */
 export const RETURN_STATUS_META = Object.freeze({
   REQUESTED: { label: 'Chờ duyệt', badgeClass: 'bg-warning-container text-on-warning-container' },
   APPROVED: { label: 'Đã duyệt', badgeClass: 'bg-primary-container text-on-primary-container' },
@@ -27,12 +30,14 @@ export const RETURN_STATUS_META = Object.freeze({
   RESOLVED: { label: 'Hoàn tất trả hàng', badgeClass: 'bg-success-container text-on-success-container' },
 });
 
+/** Nhãn hiển thị cho trạng thái thanh toán. */
 export const PAYMENT_STATUS_LABELS = Object.freeze({
   PENDING: 'Chờ thanh toán',
   PAID: 'Đã thanh toán',
   FAILED: 'Thanh toán thất bại',
 });
 
+/** Nhãn hiển thị cho trạng thái khoản hoàn tiền. */
 export const REFUND_STATUS_LABELS = Object.freeze({
   PENDING: 'Chờ cung cấp tài khoản',
   READY_TO_TRANSFER: 'Chờ chuyển khoản',
@@ -40,20 +45,24 @@ export const REFUND_STATUS_LABELS = Object.freeze({
   COMPLETED: 'Đã hoàn tiền',
 });
 
+/** Nhãn hiển thị cho phương thức thanh toán. */
 export const PAYMENT_METHOD_LABELS = Object.freeze({
   COD: 'Thanh toán khi nhận hàng (COD)',
   ONLINE: 'Thanh toán VNPay',
 });
 
+/** Nhãn hiển thị cho phương thức giao hàng. */
 export const SHIPPING_METHOD_LABELS = Object.freeze({
   STANDARD: 'Giao hàng tiêu chuẩn',
   EXPRESS: 'Giao hàng nhanh',
 });
 
+/** Lấy thông tin nhãn và màu badge tương ứng với mã trạng thái. */
 export function getStatusMeta(status, map = ORDER_STATUS_META) {
   return map[status] || { label: status || 'Không rõ', badgeClass: 'bg-surface-container-high text-on-surface-variant' };
 }
 
+/** Tính nhãn trạng thái tổng hợp cho khách hàng (ưu tiên hiển thị tiến trình trả hàng/hoàn tiền nếu có). */
 export function getCustomerOrderStatusMeta(orderStatus, activeReturnStatus, refundStatus) {
   if (activeReturnStatus) {
     const refundLabel = refundStatus && REFUND_STATUS_LABELS[refundStatus];
@@ -69,6 +78,7 @@ export function getCustomerOrderStatusMeta(orderStatus, activeReturnStatus, refu
   return getStatusMeta(orderStatus, ORDER_STATUS_META);
 }
 
+/** Parse an toàn một trường JSON chuỗi hoặc object từ API. */
 export function parseJsonField(val) {
   if (!val) return null;
   if (typeof val === 'object') return val;
@@ -79,6 +89,7 @@ export function parseJsonField(val) {
   }
 }
 
+/** Chuẩn hóa snapshot địa chỉ giao hàng thành tên người nhận, SĐT và dòng địa chỉ đầy đủ. */
 export function formatAddress(snapshot) {
   const addr = parseJsonField(snapshot);
   if (!addr) return 'Chưa có thông tin địa chỉ';

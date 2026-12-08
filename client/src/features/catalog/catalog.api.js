@@ -12,6 +12,7 @@ export function fetchPublicProducts(params) {
   qs.set('limit', '16'); // 4 columns x max 4 rows
   if (params.page > 1) qs.set('page', String(params.page));
   if (params.roomType) qs.set('roomType', params.roomType);
+  if (params.category) qs.set('category', params.category);
   if (params.categoryId) qs.set('categoryId', params.categoryId);
   if (params.colorId) qs.set('colorId', params.colorId);
   if (params.minPrice) qs.set('minPrice', params.minPrice);

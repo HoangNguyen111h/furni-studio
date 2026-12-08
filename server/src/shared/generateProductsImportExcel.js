@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 import { IMPORT_COLUMNS, parseImportRows, readImportRows } from '../modules/catalog/catalog.import.js';
 
+// Script tiện ích tạo file Excel mẫu (furni-products-import.xlsx) và kiểm tra chéo qua parser import
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_PATH = path.resolve(__dirname, '../../../furni-products-import.xlsx');
 

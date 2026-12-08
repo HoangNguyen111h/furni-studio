@@ -1,3 +1,8 @@
+/**
+ * Chuyển chuỗi tiếng Việt thành slug URL thân thiện (chữ thường, gạch ngang).
+ * @param {string} text Chuỗi đầu vào.
+ * @returns {string}
+ */
 export function toSlug(text) {
   return String(text || '')
     .replace(/đ/g, 'd')
@@ -19,6 +24,14 @@ function toShortCode(text, fallback = 'IT') {
     .join('');
 }
 
+/**
+ * Sinh mã SKU gợi ý theo tên sản phẩm, màu sắc và thứ tự biến thể.
+ * @param {object} [options]
+ * @param {string} [options.productName=''] Tên sản phẩm.
+ * @param {string} [options.colorName=''] Tên màu sắc.
+ * @param {number} [options.index=1] Số thứ tự biến thể.
+ * @returns {string}
+ */
 export function generateSku({ productName = '', colorName = '', index = 1 } = {}) {
   const pCode = toShortCode(productName, 'SP');
   const cCode = toShortCode(colorName, 'STD');
@@ -27,6 +40,11 @@ export function generateSku({ productName = '', colorName = '', index = 1 } = {}
   return `FS-${pCode}-${cCode}-${seq}${rand}`;
 }
 
+/**
+ * Chuẩn hóa dữ liệu biểu mẫu sản phẩm thành payload gửi API.
+ * @param {object} form Trạng thái biểu mẫu sản phẩm.
+ * @returns {object}
+ */
 export function productPayload(form) {
   const brandName = String(form.brandName || '').trim();
   return {
@@ -48,6 +66,11 @@ export function productPayload(form) {
   };
 }
 
+/**
+ * Kiểm tra tính hợp lệ cơ bản của biểu mẫu sản phẩm.
+ * @param {object} form Dữ liệu biểu mẫu sản phẩm.
+ * @returns {string|null} Thông báo lỗi tiếng Việt hoặc `null` nếu hợp lệ.
+ */
 export function validateProductForm(form) {
   if (!form.categoryId) return 'Vui lòng chọn danh mục';
   if (!form.name?.trim()) return 'Vui lòng nhập tên sản phẩm';
@@ -57,6 +80,11 @@ export function validateProductForm(form) {
   return null;
 }
 
+/**
+ * Kiểm tra tính hợp lệ của biểu mẫu biến thể sản phẩm.
+ * @param {object} form Dữ liệu biểu mẫu biến thể.
+ * @returns {string|null} Thông báo lỗi tiếng Việt hoặc `null` nếu hợp lệ.
+ */
 export function validateVariantForm(form) {
   if (!form.colorId || !form.materialId) return 'Vui lòng chọn màu sắc và chất liệu';
   if (Number(form.lengthCm) <= 0 || Number(form.widthCm) <= 0 || Number(form.heightCm) <= 0) {

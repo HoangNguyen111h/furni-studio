@@ -1,3 +1,6 @@
+/**
+ * Lớp lỗi nghiệp vụ chuẩn hóa kèm HTTP statusCode và mã lỗi ứng dụng.
+ */
 export class AppError extends Error {
   constructor(statusCode, code, message, details = undefined) {
     super(message);
@@ -8,6 +11,9 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * Factory tạo nhanh các lỗi HTTP phổ biến trong ứng dụng.
+ */
 export const Errors = {
   badRequest: (message, details) => new AppError(400, 'BAD_REQUEST', message, details),
   unauthorized: (message = 'Authentication required') => new AppError(401, 'UNAUTHORIZED', message),

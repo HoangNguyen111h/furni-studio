@@ -7,6 +7,9 @@ import { AdminPagination } from '../components/AdminPagination.jsx';
 import { useAuth } from '../../../app/AuthContext.jsx';
 import { canAccess } from '../adminAccess.js';
 
+/**
+ * Trang theo dõi giao dịch thanh toán VNPay Sandbox và thu tiền COD.
+ */
 export function AdminPaymentsPage() {
   const { user } = useAuth();
   const canViewOrders = canAccess(user, 'orders.manage');
@@ -21,7 +24,11 @@ export function AdminPaymentsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const timer = setTimeout(() => { setPage(1); setQ(searchInput.trim()); }, 300);
+    // Debounce ô tìm kiếm theo mã giao dịch hoặc mã đơn.
+    const timer = setTimeout(() => {
+      setPage(1);
+      setQ(searchInput.trim());
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -55,7 +62,11 @@ export function AdminPaymentsPage() {
         subtitle="Theo dõi lịch sử thanh toán VNPay Sandbox và thu tiền COD."
         actions={
           <div className="flex gap-2">
-            {canViewOrders && <Link to="/admin/orders" className="btn btn-outline">← Đơn đặt hàng</Link>}
+            {canViewOrders && (
+              <Link to="/admin/orders" className="btn btn-outline">
+                ← Đơn đặt hàng
+              </Link>
+            )}
             <button type="button" className="btn btn-outline" onClick={load} disabled={loading}>
               Làm mới
             </button>
@@ -68,13 +79,22 @@ export function AdminPaymentsPage() {
         onSearchChange={setSearchInput}
         searchPlaceholder="Tìm theo mã giao dịch hoặc mã đơn..."
         hasActiveFilters={Boolean(searchInput || providerFilter || statusFilter)}
-        onReset={() => { setSearchInput(''); setQ(''); setProviderFilter(''); setStatusFilter(''); setPage(1); }}
+        onReset={() => {
+          setSearchInput('');
+          setQ('');
+          setProviderFilter('');
+          setStatusFilter('');
+          setPage(1);
+        }}
       >
         <select
           className="input"
           aria-label="Lọc theo cổng thanh toán"
           value={providerFilter}
-          onChange={(e) => { setProviderFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setProviderFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả cổng</option>
           <option value="vnpay">VNPay</option>
@@ -84,7 +104,10 @@ export function AdminPaymentsPage() {
           className="input"
           aria-label="Lọc theo trạng thái"
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả trạng thái</option>
           <option value="PAID">Đã thanh toán</option>

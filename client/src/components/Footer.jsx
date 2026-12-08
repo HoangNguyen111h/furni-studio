@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { openChat } from '../features/ai/openChat.js';
 
+/**
+ * Chân trang chung của cửa hàng gồm giới thiệu thương hiệu, liên kết nhanh và địa chỉ showroom.
+ */
 export function Footer() {
   return (
     <footer className="bg-surface-container-low border-t border-outline-variant py-section-sm">

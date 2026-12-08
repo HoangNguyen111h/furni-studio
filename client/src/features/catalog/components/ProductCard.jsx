@@ -3,6 +3,7 @@ import { formatVnd } from '../../../services/api.js';
 import { getRoomLabel } from '../../../services/labels.js';
 import { resolveMediaUrl } from '../../../services/media.js';
 
+/** Thẻ hiển thị tóm tắt sản phẩm trong lưới danh mục. */
 export function ProductCard({ product }) {
   const imgUrl = resolveMediaUrl(product.primary_image_public_id, product.primary_image_version, {
     fallback: '/images/cat-sofa.jpg',
@@ -10,7 +11,7 @@ export function ProductCard({ product }) {
 
   return (
     <Link
-      to={`/products/${product.id}`}
+      to={`/products/${product.slug || product.id}`}
       className="group bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between hover:border-primary transition-colors duration-state-change"
     >
       <div>

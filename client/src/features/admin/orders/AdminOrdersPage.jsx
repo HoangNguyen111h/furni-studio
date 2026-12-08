@@ -12,6 +12,10 @@ import {
   OrderTransitionModal,
 } from './OrderTransitionModal.jsx';
 
+/**
+ * Trang quản lý danh sách đơn đặt hàng: lọc theo trạng thái/từ khóa,
+ * chuyển trạng thái nhanh và xác nhận thu COD.
+ */
 export function AdminOrdersPage() {
   const notify = useNotification();
   const [orders, setOrders] = useState([]);
@@ -53,6 +57,7 @@ export function AdminOrdersPage() {
       await load({ silent: true });
     } catch (err) {
       notify?.error(err.message);
+      // Tải lại danh sách khi gặp lỗi xung đột trạng thái (409).
       if (err.status === 409) await load({ silent: true });
     } finally {
       setBusy(false);
@@ -185,8 +190,18 @@ export function AdminOrdersPage() {
               {info.label}
             </button>
           ))}
-          <button type="button" onClick={() => { setStatusFilter('RETURNS'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-full font-label text-label-md border transition-colors cursor-pointer ${statusFilter === 'RETURNS' ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-primary'}`}>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('RETURNS');
+              setPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-full font-label text-label-md border transition-colors cursor-pointer ${
+              statusFilter === 'RETURNS'
+                ? 'bg-primary text-on-primary border-primary'
+                : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-primary'
+            }`}
+          >
             Trả hàng / hoàn tiền
           </button>
         </div>
@@ -262,7 +277,13 @@ export function AdminOrdersPage() {
                               key={st}
                               type="button"
                               disabled={busy || (st === 'COMPLETED' && o.payment_status !== 'PAID')}
-                              title={st === 'COMPLETED' && o.payment_status !== 'PAID' ? o.payment_method === 'COD' ? 'Xác nhận đã thu COD trước khi hoàn tất đơn' : 'Chờ thanh toán VNPay thành công' : undefined}
+                              title={
+                                st === 'COMPLETED' && o.payment_status !== 'PAID'
+                                  ? o.payment_method === 'COD'
+                                    ? 'Xác nhận đã thu COD trước khi hoàn tất đơn'
+                                    : 'Chờ thanh toán VNPay thành công'
+                                  : undefined
+                              }
                               onClick={() => handleActionClick(o, st)}
                               className={`btn h-8 px-2.5 text-label-md ${
                                 st === 'CANCELLED'
@@ -273,7 +294,13 @@ export function AdminOrdersPage() {
                               {ORDER_ACTION_LABELS[st] || st}
                             </button>
                           ))}
-                          {o.status === 'DELIVERED' && o.payment_status !== 'PAID' && <span className="self-center text-label-sm text-on-surface-variant">{o.payment_method === 'COD' ? 'Thu COD trước khi hoàn tất' : 'Chờ VNPay xác nhận'}</span>}
+                          {o.status === 'DELIVERED' && o.payment_status !== 'PAID' && (
+                            <span className="self-center text-label-sm text-on-surface-variant">
+                              {o.payment_method === 'COD'
+                                ? 'Thu COD trước khi hoàn tất'
+                                : 'Chờ VNPay xác nhận'}
+                            </span>
+                          )}
                           {o.payment_method === 'COD' &&
                             ['DELIVERED', 'COMPLETED'].includes(o.status) &&
                             o.payment_status !== 'PAID' && (

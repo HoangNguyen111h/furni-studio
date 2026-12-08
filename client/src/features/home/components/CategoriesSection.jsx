@@ -20,11 +20,17 @@ const DEFAULT_IMAGES = [
   '/images/room-after.jpg',
 ];
 
+/**
+ * Slider ngang hiển thị các danh mục thiết kế gốc trên trang chủ, tự động trượt và tạm dừng khi hover/focus.
+ * @param {object} props
+ * @param {Array<object>} [props.categories]
+ */
 export function CategoriesSection({ categories = [] }) {
   const trackRef = useRef(null);
   const [paused, setPaused] = useState(false);
 
   const items = useMemo(() => {
+    // Ưu tiên danh mục gốc để tránh trùng lặp với danh mục con; fallback toàn bộ nếu cây phẳng.
     const roots = categories.filter((c) => !c.parent_id);
     const list = roots.length > 0 ? roots : categories;
     return list.map((c, idx) => {
@@ -34,7 +40,7 @@ export function CategoriesSection({ categories = [] }) {
         name: c.name,
         subtitle: childCount > 0 ? `${childCount} dòng sản phẩm` : 'Khám phá thiết kế sẵn hàng',
         image: CATEGORY_IMAGES[c.slug] || DEFAULT_IMAGES[idx % DEFAULT_IMAGES.length],
-        to: `/catalog?categoryId=${c.id}`,
+        to: `/catalog?category=${c.slug || c.id}`,
       };
     });
   }, [categories]);
@@ -43,6 +49,7 @@ export function CategoriesSection({ categories = [] }) {
     const el = trackRef.current;
     if (!el) return;
     const step = 280;
+    // Cuộn vòng lặp về đầu hoặc cuối khi chạm mép băng chuyền.
     if (direction > 0 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 8) {
       el.scrollTo({ left: 0, behavior: 'smooth' });
     } else if (direction < 0 && el.scrollLeft <= 8) {

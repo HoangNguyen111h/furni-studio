@@ -15,45 +15,105 @@ const REFERENCE = { categoryId: 'categories', brandId: 'brands', colorId: 'color
 const NUMBERS = new Set(['warrantyMonths', 'lengthCm', 'widthCm', 'heightCm', 'sellingPrice', 'initialStock', 'unitCost']);
 const ROOMS = ['LIVING_ROOM', 'DINING_ROOM', 'BEDROOM', 'HOME_OFFICE', 'DECOR', 'BALCONY', 'ENTRYWAY'];
 
+/**
+ * Định dạng thông báo lỗi trả về từ API import (bao gồm chi tiết từng dòng nếu có).
+ */
 function describeError(error) {
   if (!Array.isArray(error.details)) return error.message;
-  return `${error.message}\n${error.details.map((item) => typeof item === 'string'
-    ? item : item.fields ? `Dòng ${item.row || 'chung'}: ${item.fields.join(', ')}` : `${item.path}: ${item.message}`).join('\n')}`;
+  const lines = error.details.map((item) => {
+    if (typeof item === 'string') return item;
+    if (item.fields) return `Dòng ${item.row || 'chung'}: ${item.fields.join(', ')}`;
+    return `${item.path}: ${item.message}`;
+  });
+  return `${error.message}\n${lines.join('\n')}`;
 }
 
+/**
+ * Ô nhập liệu động theo từng loại trường trong modal chỉnh sửa dòng Excel.
+ */
 function ImportField({ field, label, value, references, onChange }) {
   const options = references?.[REFERENCE[field]];
-  const optionValue = (item) => field === 'categoryId' ? item.slug : item.name;
-  const matched = options?.find((item) => String(item.id) === value || optionValue(item) === value);
+  const optionValue = (item) => (field === 'categoryId' ? item.slug : item.name);
+  const matched = options?.find(
+    (item) => String(item.id) === value || optionValue(item) === value
+  );
   let input;
   if (options) {
-    input = <select className="select w-full" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{field === 'brandId' ? 'Không chọn' : `Chọn ${label.toLowerCase()}`}</option>
-      {value && !matched && <option value={value}>{value} (chưa có trong hệ thống)</option>}
-      {matched && String(matched.id) === value && <option value={value}>{matched.name} (ID {value})</option>}
-      {options.map((item) => <option key={item.id} value={optionValue(item)}>{item.name}{item.slug ? ` · ${item.slug}` : ''}</option>)}
-    </select>;
+    input = (
+      <select className="select w-full" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">
+          {field === 'brandId' ? 'Không chọn' : `Chọn ${label.toLowerCase()}`}
+        </option>
+        {value && !matched && (
+          <option value={value}>{value} (chưa có trong hệ thống)</option>
+        )}
+        {matched && String(matched.id) === value && (
+          <option value={value}>
+            {matched.name} (ID {value})
+          </option>
+        )}
+        {options.map((item) => (
+          <option key={item.id} value={optionValue(item)}>
+            {item.name}
+            {item.slug ? ` · ${item.slug}` : ''}
+          </option>
+        ))}
+      </select>
+    );
   } else if (field === 'publish' || field === 'assemblyRequired') {
-    input = <select className="select w-full" value={value} onChange={(e) => onChange(e.target.value)}>
-      {!['TRUE', 'FALSE'].includes(value) && <option value={value}>{value || 'Chọn giá trị'}</option>}
-      <option value="TRUE">Có (TRUE)</option><option value="FALSE">Không (FALSE)</option>
-    </select>;
+    input = (
+      <select className="select w-full" value={value} onChange={(e) => onChange(e.target.value)}>
+        {!['TRUE', 'FALSE'].includes(value) && (
+          <option value={value}>{value || 'Chọn giá trị'}</option>
+        )}
+        <option value="TRUE">Có (TRUE)</option>
+        <option value="FALSE">Không (FALSE)</option>
+      </select>
+    );
   } else if (field === 'roomType') {
-    input = <select className="select w-full" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Chọn không gian</option>
-      {value && !ROOMS.includes(value) && <option value={value}>{value}</option>}
-      {ROOMS.map((room) => <option key={room} value={room}>{room}</option>)}
-    </select>;
+    input = (
+      <select className="select w-full" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Chọn không gian</option>
+        {value && !ROOMS.includes(value) && <option value={value}>{value}</option>}
+        {ROOMS.map((room) => (
+          <option key={room} value={room}>
+            {room}
+          </option>
+        ))}
+      </select>
+    );
   } else if (field === 'description') {
-    input = <textarea className="input w-full min-h-20" value={value} onChange={(e) => onChange(e.target.value)} />;
+    input = (
+      <textarea
+        className="input w-full min-h-20"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
   } else {
-    input = <input className="input w-full" type={NUMBERS.has(field) ? 'number' : 'text'} min={NUMBERS.has(field) ? 0 : undefined} step="any" value={value} onChange={(e) => onChange(e.target.value)} />;
+    input = (
+      <input
+        className="input w-full"
+        type={NUMBERS.has(field) ? 'number' : 'text'}
+        min={NUMBERS.has(field) ? 0 : undefined}
+        step="any"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
   }
-  return <label className={`flex flex-col gap-1.5 ${field === 'description' ? 'sm:col-span-2' : ''}`}>
-    <span className="font-label text-label-sm">{label}</span>{input}
-  </label>;
+  return (
+    <label className={`flex flex-col gap-1.5 ${field === 'description' ? 'sm:col-span-2' : ''}`}>
+      <span className="font-label text-label-sm">{label}</span>
+      {input}
+    </label>
+  );
 }
 
+/**
+ * Hộp thoại nhập sản phẩm và biến thể SKU hàng loạt từ file Excel `.xlsx`:
+ * cho phép tải file mẫu, xem trước, sửa lỗi từng dòng rồi mới ghi vào hệ thống.
+ */
 export function ProductImportModal({ open, onClose, onImported }) {
   const [file, setFile] = useState(null);
   const [rows, setRows] = useState([]);
@@ -190,20 +250,70 @@ export function ProductImportModal({ open, onClose, onImported }) {
           </div>}
 
           <div className="overflow-auto rounded-md border border-outline-variant max-h-80">
-            <table className="table w-full"><thead className="sticky top-0 bg-surface-container-lowest z-10"><tr><th>Dòng</th><th>Sản phẩm / slug</th><th>SKU</th><th>Giá · Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-              <tbody>{visibleRows.map((item) => {
-                const problems = issuesByRow.get(item.row) || [];
-                return <tr key={item.row} className={problems.length ? 'bg-error-container/20' : ''}>
-                  <td className="tabular-nums">{item.row}</td>
-                  <td><strong className="block text-body-sm">{item.fields.name || '(chưa có tên)'}</strong><span className="text-body-sm text-on-surface-variant">{item.fields.slug || '—'}</span></td>
-                  <td className="font-mono text-body-sm">{item.fields.sku || '—'}</td>
-                  <td className="text-body-sm tabular-nums">{item.fields.sellingPrice || '0'} đ · {item.fields.initialStock || '0'} cái</td>
-                  <td>{problems.length ? <span className="text-error text-body-sm" title={problems.join(' · ')}>{problems.join(' · ')}</span> : <span className="text-success text-body-sm">Hợp lệ</span>}</td>
-                  <td><div className="flex gap-2"><button type="button" className="btn btn-outline" disabled={busy || (editing !== null && editing !== item.row)} onClick={() => editRow(item)}>Sửa</button><button type="button" className="btn btn-outline text-error" disabled={busy || editing !== null} onClick={() => validateRows(rows.filter((entry) => entry.row !== item.row))}>Xóa</button></div></td>
-                </tr>;
-              })}</tbody>
+            <table className="table w-full">
+              <thead className="sticky top-0 bg-surface-container-lowest z-10">
+                <tr>
+                  <th>Dòng</th>
+                  <th>Sản phẩm / slug</th>
+                  <th>SKU</th>
+                  <th>Giá · Tồn kho</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((item) => {
+                  const problems = issuesByRow.get(item.row) || [];
+                  return (
+                    <tr key={item.row} className={problems.length ? 'bg-error-container/20' : ''}>
+                      <td className="tabular-nums">{item.row}</td>
+                      <td>
+                        <strong className="block text-body-sm">{item.fields.name || '(chưa có tên)'}</strong>
+                        <span className="text-body-sm text-on-surface-variant">{item.fields.slug || '—'}</span>
+                      </td>
+                      <td className="font-mono text-body-sm">{item.fields.sku || '—'}</td>
+                      <td className="text-body-sm tabular-nums">
+                        {item.fields.sellingPrice || '0'} đ · {item.fields.initialStock || '0'} cái
+                      </td>
+                      <td>
+                        {problems.length ? (
+                          <span className="text-error text-body-sm" title={problems.join(' · ')}>
+                            {problems.join(' · ')}
+                          </span>
+                        ) : (
+                          <span className="text-success text-body-sm">Hợp lệ</span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            disabled={busy || (editing !== null && editing !== item.row)}
+                            onClick={() => editRow(item)}
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline text-error"
+                            disabled={busy || editing !== null}
+                            onClick={() => validateRows(rows.filter((entry) => entry.row !== item.row))}
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
             </table>
-            {!visibleRows.length && <p className="p-4 text-body-sm text-on-surface-variant">Không có dòng lỗi. Tắt bộ lọc để xem tất cả SKU.</p>}
+            {!visibleRows.length && (
+              <p className="p-4 text-body-sm text-on-surface-variant">
+                Không có dòng lỗi. Tắt bộ lọc để xem tất cả SKU.
+              </p>
+            )}
           </div>
         </div>}
       </div>

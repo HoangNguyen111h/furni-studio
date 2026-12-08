@@ -11,6 +11,12 @@ const ALLOWED_SORTS = {
                   WHERE pv.product_id = p.id AND o.status <> 'CANCELLED') DESC, p.id DESC`,
 };
 
+/**
+ * Xây dựng mệnh đề WHERE, danh sách tham số và ORDER BY cho truy vấn danh sách sản phẩm.
+ * @param {object} query Tham số lọc từ request query.
+ * @param {object} [options] Tùy chọn lọc.
+ * @param {boolean} [options.includeAllStatuses=false] Nếu false chỉ lấy sản phẩm ACTIVE.
+ */
 export function buildProductFilters(query, { includeAllStatuses = false } = {}) {
   const conditions = includeAllStatuses ? [] : ["p.status = 'ACTIVE'"];
   const params = [];
@@ -20,8 +26,24 @@ export function buildProductFilters(query, { includeAllStatuses = false } = {}) 
     params.push(String(query.status));
   }
   if (query.categoryId) {
-    conditions.push('(p.category_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))');
-    params.push(String(query.categoryId), String(query.categoryId));
+    // Hỗ trợ lọc theo cả ID số hoặc slug danh mục (bao gồm danh mục con cấp 1)
+    if (/^\d+$/.test(String(query.categoryId))) {
+      conditions.push(
+        '(p.category_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))'
+      );
+      params.push(String(query.categoryId), String(query.categoryId));
+    } else {
+      conditions.push(
+        '(p.category_id IN (SELECT id FROM categories WHERE slug = ?) OR p.category_id IN (SELECT c.id FROM categories c JOIN categories pc ON pc.id = c.parent_id WHERE pc.slug = ?))'
+      );
+      params.push(String(query.categoryId), String(query.categoryId));
+    }
+  }
+  if (query.category) {
+    conditions.push(
+      '(p.category_id IN (SELECT id FROM categories WHERE slug = ?) OR p.category_id IN (SELECT c.id FROM categories c JOIN categories pc ON pc.id = c.parent_id WHERE pc.slug = ?))'
+    );
+    params.push(String(query.category), String(query.category));
   }
   if (query.brandId) {
     conditions.push('p.brand_id = ?');
@@ -60,6 +82,7 @@ export function buildProductFilters(query, { includeAllStatuses = false } = {}) 
   return { where, params, orderBy };
 }
 
+/** Lấy danh sách danh mục đang hoạt động. */
 export async function findActiveCategories() {
   const [rows] = await getPool().query(
     "SELECT id, parent_id, name, slug FROM categories WHERE status = 'ACTIVE' ORDER BY name"
@@ -67,11 +90,13 @@ export async function findActiveCategories() {
   return rows;
 }
 
+/** Lấy toàn bộ danh mục (kể cả đã ẩn). */
 export async function findAllCategories() {
   const [rows] = await getPool().query('SELECT * FROM categories ORDER BY name');
   return rows;
 }
 
+/** Thêm danh mục sản phẩm mới và trả về ID vừa tạo. */
 export async function insertCategory({ parentId, name, slug }) {
   const [result] = await getPool().query(
     'INSERT INTO categories (parent_id, name, slug) VALUES (?, ?, ?)',
@@ -80,6 +105,7 @@ export async function insertCategory({ parentId, name, slug }) {
   return String(result.insertId);
 }
 
+/** Cập nhật thông tin danh mục theo ID. */
 export async function updateCategory(id, { parentId, name, slug, status }) {
   const fields = [
     'name = COALESCE(?, name)',
@@ -87,25 +113,34 @@ export async function updateCategory(id, { parentId, name, slug, status }) {
     'status = COALESCE(?, status)',
   ];
   const params = [name ?? null, slug ?? null, status ?? null];
+  // Chỉ ghi đè parent_id khi client truyền tường minh (cho phép gán null để bỏ danh mục cha)
   if (parentId !== undefined) {
     fields.unshift('parent_id = ?');
     params.unshift(parentId || null);
   }
   params.push(id);
-  const [result] = await getPool().query(`UPDATE categories SET ${fields.join(', ')} WHERE id = ?`, params);
+  const [result] = await getPool().query(
+    `UPDATE categories SET ${fields.join(', ')} WHERE id = ?`,
+    params
+  );
   return result.affectedRows;
 }
 
+/** Lấy toàn bộ bản ghi từ bảng thuộc tính. */
 export async function findAttributes(table) {
   const [rows] = await getPool().query(`SELECT * FROM ${table} ORDER BY name`);
   return rows;
 }
 
+/** Lấy các bản ghi đang hoạt động từ bảng thuộc tính. */
 export async function findActiveAttributes(table) {
-  const [rows] = await getPool().query(`SELECT * FROM ${table} WHERE status = 'ACTIVE' ORDER BY name`);
+  const [rows] = await getPool().query(
+    `SELECT * FROM ${table} WHERE status = 'ACTIVE' ORDER BY name`
+  );
   return rows;
 }
 
+/** Thêm mới một bản ghi vào bảng thuộc tính. */
 export async function insertAttribute(table, data, hasHex) {
   const sql = hasHex
     ? `INSERT INTO ${table} (name, hex_code) VALUES (?, ?)`
@@ -115,10 +150,18 @@ export async function insertAttribute(table, data, hasHex) {
   return String(result.insertId);
 }
 
+/** Cập nhật một bản ghi trong bảng thuộc tính. */
 export async function updateAttribute(table, id, data, hasHex) {
   const sql = hasHex
-    ? `UPDATE ${table} SET name = COALESCE(?, name), hex_code = COALESCE(?, hex_code), status = COALESCE(?, status) WHERE id = ?`
-    : `UPDATE ${table} SET name = COALESCE(?, name), status = COALESCE(?, status) WHERE id = ?`;
+    ? `UPDATE ${table}
+       SET name = COALESCE(?, name),
+           hex_code = COALESCE(?, hex_code),
+           status = COALESCE(?, status)
+       WHERE id = ?`
+    : `UPDATE ${table}
+       SET name = COALESCE(?, name),
+           status = COALESCE(?, status)
+       WHERE id = ?`;
   const args = hasHex
     ? [data.name ?? null, data.hexCode ?? null, data.status ?? null, id]
     : [data.name ?? null, data.status ?? null, id];
@@ -126,8 +169,10 @@ export async function updateAttribute(table, id, data, hasHex) {
   return result.affectedRows;
 }
 
+/** Truy vấn danh sách sản phẩm công khai (chỉ hiển thị sản phẩm còn ít nhất 1 biến thể khả dụng). */
 export async function findPublicProducts(query, { limit, offset }) {
   const { where, params, orderBy } = buildProductFilters(query);
+  // Chỉ hiển thị trên cửa hàng những sản phẩm còn hàng khả dụng (on_hand > reserved)
   const inStockClause =
     "EXISTS (SELECT 1 FROM product_variants av LEFT JOIN inventories ai ON ai.variant_id = av.id WHERE av.product_id = p.id AND av.status = 'ACTIVE' AND COALESCE(ai.on_hand, 0) > COALESCE(ai.reserved, 0))";
   const publicWhere = where ? `${where} AND ${inStockClause}` : `WHERE ${inStockClause}`;
@@ -159,9 +204,13 @@ export async function findPublicProducts(query, { limit, offset }) {
   return { rows, total: Number(countRow.total || 0) };
 }
 
+/** Truy vấn danh sách sản phẩm cho trang quản trị (mọi trạng thái). */
 export async function findAdminProducts(query, { limit, offset }) {
   const { where, params, orderBy } = buildProductFilters(query, { includeAllStatuses: true });
-  const [[count]] = await getPool().query(`SELECT COUNT(*) AS total FROM products p ${where}`, params);
+  const [[count]] = await getPool().query(
+    `SELECT COUNT(*) AS total FROM products p ${where}`,
+    params
+  );
   const [rows] = await getPool().query(
     `SELECT p.*, MIN(v.selling_price) AS min_price, COUNT(v.id) AS variant_count,
             (SELECT ma.public_id FROM product_images pi JOIN media_assets ma ON ma.id = pi.media_id
@@ -181,19 +230,24 @@ export async function findAdminProducts(query, { limit, offset }) {
   return { rows, total: Number(count.total) };
 }
 
-export async function findActiveProductById(id) {
+/** Tìm sản phẩm đang hoạt động theo ID hoặc slug. */
+export async function findActiveProductById(idOrSlug) {
+  const key = String(idOrSlug);
+  const byId = /^\d+$/.test(key);
   const [rows] = await getPool().query(
-    "SELECT * FROM products WHERE id = ? AND status = 'ACTIVE' LIMIT 1",
-    [id]
+    `SELECT * FROM products WHERE ${byId ? 'id' : 'slug'} = ? AND status = 'ACTIVE' LIMIT 1`,
+    [key]
   );
   return rows[0] || null;
 }
 
+/** Tìm sản phẩm bất kể trạng thái theo ID. */
 export async function findProductById(id) {
   const [rows] = await getPool().query('SELECT * FROM products WHERE id = ? LIMIT 1', [id]);
   return rows[0] || null;
 }
 
+/** Lấy toàn bộ biến thể và số lượng tồn kho của một sản phẩm (dành cho quản trị). */
 export async function findAllVariantsByProductId(productId) {
   const [rows] = await getPool().query(
     `SELECT v.*, c.name AS color_name, c.hex_code, m.name AS material_name,
@@ -211,11 +265,16 @@ export async function findAllVariantsByProductId(productId) {
   return rows;
 }
 
+/** Lấy danh sách ID phong cách gắn với sản phẩm. */
 export async function findProductStyleIds(productId) {
-  const [rows] = await getPool().query('SELECT style_id FROM product_styles WHERE product_id = ?', [productId]);
+  const [rows] = await getPool().query(
+    'SELECT style_id FROM product_styles WHERE product_id = ?',
+    [productId]
+  );
   return rows.map((r) => String(r.style_id));
 }
 
+/** Lấy danh sách biến thể đang hoạt động của sản phẩm. */
 export async function findActiveVariantsByProductId(productId, { detailed = false } = {}) {
   const sql = detailed
     ? `SELECT v.*, c.name AS color_name, c.hex_code, m.name AS material_name,
@@ -234,6 +293,7 @@ export async function findActiveVariantsByProductId(productId, { detailed = fals
   return rows;
 }
 
+/** Lấy danh sách ảnh đang hoạt động của sản phẩm theo thứ tự ưu tiên ảnh chính. */
 export async function findProductImages(productId) {
   const [rows] = await getPool().query(
     `SELECT pi.id, pi.variant_id, pi.is_primary, pi.sort_order, ma.public_id, ma.version
@@ -246,6 +306,7 @@ export async function findProductImages(productId) {
   return rows;
 }
 
+/** Lấy tối đa 50 đánh giá đã duyệt mới nhất của sản phẩm. */
 export async function findApprovedReviewsByProductId(productId) {
   const [rows] = await getPool().query(
     `SELECT r.id, r.rating, r.content, r.staff_reply, r.created_at, u.full_name AS author_name
@@ -259,6 +320,7 @@ export async function findApprovedReviewsByProductId(productId) {
   return rows;
 }
 
+/** Thêm sản phẩm mới ở trạng thái DRAFT trong transaction. */
 export async function insertProduct(conn, data) {
   const [result] = await conn.query(
     `INSERT INTO products (category_id, brand_id, name, slug, description, room_type, warranty_months, assembly_required, status)
@@ -277,6 +339,7 @@ export async function insertProduct(conn, data) {
   return String(result.insertId);
 }
 
+/** Thay thế toàn bộ danh sách phong cách của sản phẩm trong transaction. */
 export async function replaceProductStyles(conn, productId, styleIds) {
   await conn.query('DELETE FROM product_styles WHERE product_id = ?', [productId]);
   for (const styleId of styleIds) {
@@ -287,6 +350,7 @@ export async function replaceProductStyles(conn, productId, styleIds) {
   }
 }
 
+/** Kiểm tra sản phẩm có ít nhất một biến thể đang hoạt động hay không. */
 export async function countActiveVariants(conn, productId) {
   const [rows] = await conn.query(
     "SELECT id FROM product_variants WHERE product_id = ? AND status = 'ACTIVE' LIMIT 1",
@@ -295,6 +359,7 @@ export async function countActiveVariants(conn, productId) {
   return rows.length;
 }
 
+/** Tìm thương hiệu theo tên (không phân biệt hoa thường) hoặc tạo mới nếu chưa có. */
 export async function findOrCreateBrandByName(conn, name) {
   const clean = String(name || '').trim();
   if (!clean) return null;
@@ -307,7 +372,9 @@ export async function findOrCreateBrandByName(conn, name) {
   return String(inserted.insertId);
 }
 
+/** Cập nhật thông tin sản phẩm trong transaction. */
 export async function updateProduct(conn, id, data) {
+  // Cho phép xóa liên kết thương hiệu khi client truyền tường minh brandId = null mà không kèm brandName
   const clearBrand = data.brandId === null && !data.brandName ? 1 : 0;
   const [result] = await conn.query(
     `UPDATE products
@@ -338,6 +405,7 @@ export async function updateProduct(conn, id, data) {
   return result.affectedRows;
 }
 
+/** Thêm biến thể mới và khởi tạo bản ghi tồn kho mặc định (0/0) trong transaction. */
 export async function insertVariant(conn, productId, data) {
   const [result] = await conn.query(
     `INSERT INTO product_variants (product_id, sku, color_id, material_id, length_cm, width_cm, height_cm, weight_kg, selling_price)
@@ -361,6 +429,7 @@ export async function insertVariant(conn, productId, data) {
   return String(result.insertId);
 }
 
+/** Cập nhật thông tin biến thể theo ID. */
 export async function updateVariant(id, data) {
   const [result] = await getPool().query(
     `UPDATE product_variants
@@ -390,6 +459,7 @@ export async function updateVariant(id, data) {
   return result.affectedRows;
 }
 
+/** Kiểm tra biến thể có thuộc về sản phẩm tương ứng hay không. */
 export async function variantBelongsToProduct(variantId, productId) {
   const [rows] = await getPool().query(
     'SELECT id FROM product_variants WHERE id = ? AND product_id = ? LIMIT 1',
@@ -398,7 +468,11 @@ export async function variantBelongsToProduct(variantId, productId) {
   return rows.length > 0;
 }
 
-export async function insertProductImage(conn, { userId, productId, variantId, isPrimary, sortOrder, file, uploadResult, sha }) {
+/** Lưu bản ghi ảnh sản phẩm đã tải lên Cloudinary vào media_assets và product_images. */
+export async function insertProductImage(
+  conn,
+  { userId, productId, variantId, isPrimary, sortOrder, file, uploadResult, sha }
+) {
   const [mediaRes] = await conn.query(
     `INSERT INTO media_assets
      (owner_user_id, public_id, asset_id, version, delivery_type, purpose, mime_type, width, height, bytes, sha256, status)
@@ -425,7 +499,11 @@ export async function insertProductImage(conn, { userId, productId, variantId, i
   return String(imgRes.insertId);
 }
 
-export async function insertExternalProductImage(conn, { userId, productId, variantId, isPrimary, sortOrder, imageUrl, assetId }) {
+/** Lưu bản ghi ảnh sản phẩm từ URL ngoài vào media_assets và product_images. */
+export async function insertExternalProductImage(
+  conn,
+  { userId, productId, variantId, isPrimary, sortOrder, imageUrl, assetId }
+) {
   const [mediaRes] = await conn.query(
     `INSERT INTO media_assets
      (owner_user_id, public_id, asset_id, version, delivery_type, purpose, mime_type, width, height, bytes, sha256, status)
@@ -442,26 +520,37 @@ export async function insertExternalProductImage(conn, { userId, productId, vari
   return String(imgRes.insertId);
 }
 
+/** Tìm thông tin ảnh sản phẩm kèm thông tin media_assets theo ID. */
 export async function findProductImageById(id) {
   const [rows] = await getPool().query(
     `SELECT pi.id, pi.product_id, pi.media_id, ma.public_id, ma.delivery_type
-     FROM product_images pi JOIN media_assets ma ON ma.id = pi.media_id
+     FROM product_images pi
+     JOIN media_assets ma ON ma.id = pi.media_id
      WHERE pi.id = ? LIMIT 1`,
     [id]
   );
   return rows[0] || null;
 }
 
+/** Đặt ảnh làm ảnh đại diện chính và bỏ cờ chính ở các ảnh còn lại của sản phẩm. */
 export async function setPrimaryProductImage(conn, id, productId) {
   await conn.query('UPDATE product_images SET is_primary = 0 WHERE product_id = ?', [productId]);
   await conn.query('UPDATE product_images SET is_primary = 1 WHERE id = ?', [id]);
 }
 
+/** Xóa liên kết ảnh sản phẩm và đánh dấu DELETED trên media_assets nếu không còn tham chiếu. */
 export async function deleteProductImage(conn, id, mediaId) {
   await conn.query('DELETE FROM product_images WHERE id = ?', [id]);
-  const [refs] = await conn.query('SELECT COUNT(*) AS cnt FROM product_images WHERE media_id = ?', [mediaId]);
+  const [refs] = await conn.query(
+    'SELECT COUNT(*) AS cnt FROM product_images WHERE media_id = ?',
+    [mediaId]
+  );
+  // Chỉ đánh dấu xóa mềm media_assets khi không còn bản ghi product_images nào dùng chung
   if (Number(refs[0]?.cnt || 0) === 0) {
-    await conn.query("UPDATE media_assets SET status = 'DELETED', deleted_at = NOW(3) WHERE id = ?", [mediaId]);
+    await conn.query(
+      "UPDATE media_assets SET status = 'DELETED', deleted_at = NOW(3) WHERE id = ?",
+      [mediaId]
+    );
     return true;
   }
   return false;

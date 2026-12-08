@@ -16,6 +16,9 @@ function getInitials(name) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+/**
+ * Thanh điều hướng đầu trang gồm menu danh mục, tìm kiếm tức thì, thông báo đơn hàng và menu tài khoản.
+ */
 export function Header() {
   const { user, logout } = useAuth();
   const { cartCount, cartBump } = useCart();
@@ -55,12 +58,14 @@ export function Header() {
       .catch(() => {});
   }, [user, location.pathname, location.search]);
 
+  // Tự động đóng các popover và menu di động khi người dùng chuyển trang.
   useEffect(() => {
     setSearchOpen(false);
     setNotifOpen(false);
     setMobileMenuOpen(false);
   }, [location.pathname, location.search]);
 
+  // Chỉ gắn listener bàn phím và click ngoài header khi có ít nhất một popover đang mở.
   useEffect(() => {
     if (!searchOpen && !notifOpen && !mobileMenuOpen) return;
     if (searchOpen) searchInputRef.current?.focus();
@@ -87,6 +92,7 @@ export function Header() {
     };
   }, [searchOpen, notifOpen, mobileMenuOpen]);
 
+  // Debounce 250ms khi tìm kiếm nhanh và bỏ qua kết quả cũ nếu người dùng tiếp tục gõ.
   useEffect(() => {
     const q = searchQuery.trim();
     if (!searchOpen || q.length < 2) {
@@ -190,7 +196,7 @@ export function Header() {
                     return (
                       <div key={root.id} className="flex flex-col gap-1.5">
                         <Link
-                          to={`/catalog?categoryId=${root.id}`}
+                          to={`/catalog?category=${root.slug || root.id}`}
                           className="font-title text-label-lg font-semibold text-on-surface hover:text-primary border-b border-outline-variant pb-1"
                         >
                           {root.name}
@@ -198,7 +204,7 @@ export function Header() {
                         {children.map((child) => (
                           <Link
                             key={child.id}
-                            to={`/catalog?categoryId=${child.id}`}
+                            to={`/catalog?category=${child.slug || child.id}`}
                             className="font-body text-body-sm text-on-surface-variant hover:text-primary"
                           >
                             {child.name}
@@ -514,7 +520,7 @@ export function Header() {
                       return (
                         <Link
                           key={product.id}
-                          to={`/products/${product.id}`}
+                          to={`/products/${product.slug || product.id}`}
                           onClick={() => setSearchOpen(false)}
                           className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-container-low transition-colors"
                         >

@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { getStatusLabel } from '../../../../services/labels.js';
 import { EmptyState } from '../../components/AdminUi.jsx';
 
+/**
+ * Khu vực quản lý nhà cung cấp: thêm mới, sửa trực tiếp trên bảng và ẩn/hiện trạng thái.
+ */
 export function SupplierManager({ suppliers, busy, onCreate, onUpdate }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -74,8 +77,21 @@ export function SupplierManager({ suppliers, busy, onCreate, onUpdate }) {
                     <div className="flex justify-end gap-2">
                       {editingId === s.id ? (
                         <>
-                          <button type="button" className="btn h-8 px-3" disabled={busy} onClick={() => handleSaveEdit(s.id)}>Lưu</button>
-                          <button type="button" className="btn btn-outline h-8 px-3" onClick={() => setEditingId(null)}>Hủy</button>
+                          <button
+                            type="button"
+                            className="btn h-8 px-3"
+                            disabled={busy}
+                            onClick={() => handleSaveEdit(s.id)}
+                          >
+                            Lưu
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline h-8 px-3"
+                            onClick={() => setEditingId(null)}
+                          >
+                            Hủy
+                          </button>
                         </>
                       ) : (
                         <>

@@ -5,8 +5,11 @@ import { validate } from '../../middleware/validate.js';
 import * as ctrl from './users.controller.js';
 import * as schema from './users.schema.js';
 
+/** Router quản lý hồ sơ cá nhân và sổ địa chỉ (`/me`). */
 export const meRouter = Router();
+/** Router quản trị tài khoản người dùng (`/admin/users`). */
 export const adminUsersRouter = Router();
+/** Router quản trị vai trò và phân quyền (`/admin/roles`). */
 export const adminRolesRouter = Router();
 
 meRouter.use(authenticate);

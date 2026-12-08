@@ -8,11 +8,14 @@ const PRICE_PRESETS = [
   { label: 'Trên 30 triệu', min: '30000000', max: '' },
 ];
 
+/** Thanh bên lọc sản phẩm theo danh mục, khoảng giá và màu sắc (hỗ trợ thu gọn trên mobile). */
 export function CatalogSidebar({ categories, colors, filters, onChange, onReset }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Chỉ lấy danh mục gốc (không có parent_id) để hiển thị ở cấp đầu bộ lọc.
   const roots = categories.filter((c) => !c.parent_id);
+  const activeCategory = filters.category || filters.categoryId;
   const activeFilterCount = [
-    filters.categoryId,
+    activeCategory,
     filters.colorId,
     filters.minPrice || filters.maxPrice,
   ].filter(Boolean).length;
@@ -56,29 +59,32 @@ export function CatalogSidebar({ categories, colors, filters, onChange, onReset 
           <span className="font-label text-label-md text-on-surface mb-1">Danh mục</span>
           <button
             type="button"
-            onClick={() => onChange({ categoryId: '' })}
+            onClick={() => onChange({ category: '', categoryId: '' })}
             className={`text-left px-2.5 py-1.5 rounded text-body-sm cursor-pointer ${
-              !filters.categoryId
+              !activeCategory
                 ? 'bg-primary-container text-on-primary-container font-medium'
                 : 'text-on-surface-variant hover:bg-surface-container-low'
             }`}
           >
             Tất cả danh mục
           </button>
-          {roots.map((root) => (
-            <button
-              key={root.id}
-              type="button"
-              onClick={() => onChange({ categoryId: String(root.id) })}
-              className={`text-left px-2.5 py-1.5 rounded text-body-sm font-medium cursor-pointer ${
-                String(filters.categoryId) === String(root.id)
-                  ? 'bg-primary-container text-on-primary-container'
-                  : 'text-on-surface hover:bg-surface-container-low'
-              }`}
-            >
-              {root.name}
-            </button>
-          ))}
+          {roots.map((root) => {
+            const isSelected = activeCategory === root.slug || String(activeCategory) === String(root.id);
+            return (
+              <button
+                key={root.id}
+                type="button"
+                onClick={() => onChange({ category: root.slug || String(root.id), categoryId: '' })}
+                className={`text-left px-2.5 py-1.5 rounded text-body-sm font-medium cursor-pointer ${
+                  isSelected
+                    ? 'bg-primary-container text-on-primary-container'
+                    : 'text-on-surface hover:bg-surface-container-low'
+                }`}
+              >
+                {root.name}
+              </button>
+            );
+          })}
         </div>
 
         {/* 2. Khoảng giá */}

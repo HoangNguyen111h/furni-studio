@@ -3,7 +3,18 @@ import { createAttribute } from '../admin-product.api.js';
 import { generateSku, validateVariantForm } from '../product.schema.js';
 import { CreatableCombobox } from './CreatableCombobox.jsx';
 
-export function ProductVariantForm({ meta, productName = '', variantCount = 0, busy, onAddVariant, onMetaUpdated }) {
+/**
+ * Biểu mẫu thêm biến thể (SKU) mới cho sản phẩm, tự động sinh mã SKU và cho phép
+ * tạo nhanh màu sắc/chất liệu chưa có trong danh mục.
+ */
+export function ProductVariantForm({
+  meta,
+  productName = '',
+  variantCount = 0,
+  busy,
+  onAddVariant,
+  onMetaUpdated,
+}) {
   const [skuManual, setSkuManual] = useState(false);
   const [colorText, setColorText] = useState('');
   const [materialText, setMaterialText] = useState('');
@@ -21,6 +32,7 @@ export function ProductVariantForm({ meta, productName = '', variantCount = 0, b
   const [localError, setLocalError] = useState('');
 
   useEffect(() => {
+    // Chỉ tự động cập nhật SKU khi người dùng chưa tự nhập tay.
     if (skuManual) return;
     const colorName = meta.colors.find((c) => String(c.id) === String(form.colorId))?.name || '';
     setForm((prev) => ({

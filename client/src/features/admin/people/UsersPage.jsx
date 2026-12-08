@@ -4,6 +4,9 @@ import { apiRequest } from '../../../services/api.js';
 import { AdminFilterBar, AdminPageHeader, EmptyState, StatCard, StatusBadge } from '../components/AdminUi.jsx';
 import { AdminPagination } from '../components/AdminPagination.jsx';
 
+/**
+ * Trang quản trị tài khoản khách hàng: tìm kiếm, lọc trạng thái và khóa/mở khóa tài khoản.
+ */
 export function UsersPage() {
   const notify = useNotification();
   const [users, setUsers] = useState([]);
@@ -17,7 +20,11 @@ export function UsersPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const timer = setTimeout(() => { setPage(1); setQ(searchInput.trim()); }, 300);
+    // Debounce ô tìm kiếm trước khi reset về trang 1 và gọi lại API.
+    const timer = setTimeout(() => {
+      setPage(1);
+      setQ(searchInput.trim());
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -78,13 +85,21 @@ export function UsersPage() {
         onSearchChange={setSearchInput}
         searchPlaceholder="Tìm khách hàng theo email, họ tên hoặc SĐT..."
         hasActiveFilters={Boolean(searchInput || statusFilter)}
-        onReset={() => { setSearchInput(''); setQ(''); setStatusFilter(''); setPage(1); }}
+        onReset={() => {
+          setSearchInput('');
+          setQ('');
+          setStatusFilter('');
+          setPage(1);
+        }}
       >
         <select
           className="input"
           aria-label="Lọc theo trạng thái"
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả trạng thái</option>
           <option value="ACTIVE">Đang hoạt động</option>

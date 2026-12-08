@@ -2,6 +2,15 @@ import { Link } from 'react-router-dom';
 
 const AUTH_SHOWROOM_IMAGE = '/images/hero-living-room.jpg';
 
+/**
+ * Khung bố cục 2 cột dùng chung cho các trang xác thực (ảnh showroom bên trái, biểu mẫu bên phải).
+ * @param {object} props
+ * @param {string} [props.eyebrow]
+ * @param {string} props.title
+ * @param {string} [props.subtitle]
+ * @param {import('react').ReactNode} props.children
+ * @param {import('react').ReactNode} [props.footer]
+ */
 export function AuthShell({ eyebrow, title, subtitle, children, footer }) {
   return (
     <section className="max-w-5xl mx-auto my-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-12">
@@ -54,6 +63,14 @@ export function AuthShell({ eyebrow, title, subtitle, children, footer }) {
   );
 }
 
+/**
+ * Ô nhập liệu chuẩn hóa cho các biểu mẫu xác thực, hỗ trợ icon trái, nút thao tác phải và hiển thị lỗi.
+ * @param {object} props
+ * @param {string} [props.icon]
+ * @param {string} props.label
+ * @param {string} [props.error]
+ * @param {import('react').ReactNode} [props.rightAction]
+ */
 export function AuthInput({ icon, label, error, rightAction, ...props }) {
   return (
     <label className="flex flex-col gap-1.5">

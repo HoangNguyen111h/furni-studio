@@ -1,3 +1,4 @@
+/** Thanh điều hướng phân trang danh sách sản phẩm. */
 export function Pagination({ page, totalPages, onPageChange }) {
   if (totalPages <= 1) return null;
 

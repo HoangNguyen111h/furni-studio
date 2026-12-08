@@ -5,6 +5,9 @@ import { getProductImageUrl } from '../../orders/orderLabels.js';
 import { AdminFilterBar, AdminPageHeader, EmptyState, StatusBadge } from '../components/AdminUi.jsx';
 import { AdminPagination } from '../components/AdminPagination.jsx';
 
+/**
+ * Trang quản lý và kiểm duyệt đánh giá sản phẩm từ khách hàng.
+ */
 export function ReviewsPage() {
   const notify = useNotification();
   const [reviews, setReviews] = useState([]);
@@ -60,13 +63,20 @@ export function ReviewsPage() {
 
       <AdminFilterBar
         hasActiveFilters={Boolean(statusFilter || ratingFilter)}
-        onReset={() => { setStatusFilter(''); setRatingFilter(''); setPage(1); }}
+        onReset={() => {
+          setStatusFilter('');
+          setRatingFilter('');
+          setPage(1);
+        }}
       >
         <select
           className="input"
           aria-label="Lọc theo trạng thái hiển thị"
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả trạng thái</option>
           <option value="PUBLISHED">Đang hiển thị</option>
@@ -76,12 +86,21 @@ export function ReviewsPage() {
           className="input"
           aria-label="Lọc theo số sao"
           value={ratingFilter}
-          onChange={(e) => { setRatingFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setRatingFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả số sao</option>
-          {[5, 4, 3, 2, 1].map((n) => <option key={n} value={String(n)}>{n} sao</option>)}
+          {[5, 4, 3, 2, 1].map((n) => (
+            <option key={n} value={String(n)}>
+              {n} sao
+            </option>
+          ))}
         </select>
-        <span className="ml-auto font-label text-label-md text-on-surface-variant tabular-nums">{total} đánh giá</span>
+        <span className="ml-auto font-label text-label-md text-on-surface-variant tabular-nums">
+          {total} đánh giá
+        </span>
       </AdminFilterBar>
 
       {error && <p className="error-text m-0" role="alert">{error}</p>}

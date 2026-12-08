@@ -22,6 +22,10 @@ import {
   OrderTransitionModal,
 } from './OrderTransitionModal.jsx';
 
+/**
+ * Trang chi tiết đơn hàng quản trị: hiển thị sản phẩm, vận đơn, thanh toán,
+ * hồ sơ trả hàng và cho phép chuyển trạng thái hoặc xác nhận thu COD.
+ */
 export function AdminOrderDetailPage() {
   const { id } = useParams();
   const notify = useNotification();
@@ -62,6 +66,7 @@ export function AdminOrderDetailPage() {
       await load({ silent: true });
     } catch (err) {
       notify?.error(err.message);
+      // Tải lại đơn khi xung đột phiên bản/trạng thái để đồng bộ dữ liệu mới nhất.
       if (err.status === 409) await load({ silent: true });
     } finally {
       setBusy(false);
@@ -150,14 +155,26 @@ export function AdminOrderDetailPage() {
                 key={st}
                 type="button"
                 disabled={busy || (st === 'COMPLETED' && !hasPaidPayment)}
-                title={st === 'COMPLETED' && !hasPaidPayment ? order.payment_method === 'COD' ? 'Ghi nhận đã thu COD trước khi hoàn tất' : 'Chờ VNPay thanh toán thành công' : undefined}
+                title={
+                  st === 'COMPLETED' && !hasPaidPayment
+                    ? order.payment_method === 'COD'
+                      ? 'Ghi nhận đã thu COD trước khi hoàn tất'
+                      : 'Chờ VNPay thanh toán thành công'
+                    : undefined
+                }
                 onClick={() => handleActionClick(st)}
                 className={st === 'CANCELLED' ? 'btn btn-outline text-error border-error' : 'btn'}
               >
                 {ORDER_ACTION_LABELS[st] || st}
               </button>
             ))}
-            {nextActions.includes('COMPLETED') && !hasPaidPayment && <span className="self-center text-body-sm text-on-surface-variant">{order.payment_method === 'COD' ? 'Ghi nhận tiền COD trước' : 'Chờ VNPay xác nhận thanh toán'}</span>}
+            {nextActions.includes('COMPLETED') && !hasPaidPayment && (
+              <span className="self-center text-body-sm text-on-surface-variant">
+                {order.payment_method === 'COD'
+                  ? 'Ghi nhận tiền COD trước'
+                  : 'Chờ VNPay xác nhận thanh toán'}
+              </span>
+            )}
             {order.payment_method === 'COD' &&
               ['DELIVERED', 'COMPLETED'].includes(order.status) &&
               !hasPaidPayment && (

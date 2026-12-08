@@ -24,8 +24,14 @@ const PERMISSION_LABELS = {
   'ai.manage': 'Quản trị AI',
 };
 
+// Các quyền hệ thống nhạy cảm không cho phép gán qua giao diện vai trò nhân sự.
 const RESERVED_CODES = new Set(['users.manage', 'settings.manage', 'ai.manage']);
 
+/**
+ * Chuẩn hóa tên vai trò tiếng Việt thành mã vai trò viết hoa không dấu.
+ * @param {string} name Tên vai trò nhập từ biểu mẫu.
+ * @returns {string}
+ */
 function toRoleCode(name) {
   return name
     .normalize('NFD')
@@ -37,6 +43,10 @@ function toRoleCode(name) {
     .slice(0, 32);
 }
 
+/**
+ * Trang phân quyền nội bộ: tạo vai trò, gán quyền theo phân hệ
+ * và quản lý danh sách tài khoản nhân sự.
+ */
 export function RolesPage() {
   const notify = useNotification();
   const [roles, setRoles] = useState([]);
@@ -78,7 +88,11 @@ export function RolesPage() {
   }, [loadRolesMeta]);
 
   useEffect(() => {
-    const timer = setTimeout(() => { setStaffPage(1); setStaffQ(staffSearchInput.trim()); }, 300);
+    // Debounce ô tìm kiếm nhân sự trước khi truy vấn lại danh sách.
+    const timer = setTimeout(() => {
+      setStaffPage(1);
+      setStaffQ(staffSearchInput.trim());
+    }, 300);
     return () => clearTimeout(timer);
   }, [staffSearchInput]);
 
@@ -395,22 +409,38 @@ export function RolesPage() {
           onSearchChange={setStaffSearchInput}
           searchPlaceholder="Tìm nhân sự nội bộ theo email, tên, SĐT..."
           hasActiveFilters={Boolean(staffSearchInput || staffRoleFilter || staffStatusFilter)}
-          onReset={() => { setStaffSearchInput(''); setStaffQ(''); setStaffRoleFilter(''); setStaffStatusFilter(''); setStaffPage(1); }}
+          onReset={() => {
+            setStaffSearchInput('');
+            setStaffQ('');
+            setStaffRoleFilter('');
+            setStaffStatusFilter('');
+            setStaffPage(1);
+          }}
         >
           <select
             className="input"
             aria-label="Lọc theo vai trò nội bộ"
             value={staffRoleFilter}
-            onChange={(e) => { setStaffRoleFilter(e.target.value); setStaffPage(1); }}
+            onChange={(e) => {
+              setStaffRoleFilter(e.target.value);
+              setStaffPage(1);
+            }}
           >
             <option value="">Tất cả vai trò nội bộ</option>
-            {internalRoles.map((r) => <option key={r.id} value={r.code}>{getRoleLabel(r.code, r.name)}</option>)}
+            {internalRoles.map((r) => (
+              <option key={r.id} value={r.code}>
+                {getRoleLabel(r.code, r.name)}
+              </option>
+            ))}
           </select>
           <select
             className="input"
             aria-label="Lọc theo trạng thái"
             value={staffStatusFilter}
-            onChange={(e) => { setStaffStatusFilter(e.target.value); setStaffPage(1); }}
+            onChange={(e) => {
+              setStaffStatusFilter(e.target.value);
+              setStaffPage(1);
+            }}
           >
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hoạt động</option>

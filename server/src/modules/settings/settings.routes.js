@@ -42,7 +42,12 @@ const patchSettingSchema = z.discriminatedUnion('key', [
   }),
   z.object({
     key: z.literal('return_customer_fee_percent'),
-    value: z.number().min(0).max(100).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6),
+    // Giới hạn tối đa 2 chữ số thập phân để tránh sai số làm tròn tiền hoàn
+    value: z
+      .number()
+      .min(0)
+      .max(100)
+      .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6),
   }),
   z.object({
     key: z.literal('shipping_free_km'),
@@ -58,37 +63,59 @@ router.patch('/settings', ...settingsGuard, validate({ body: patchSettingSchema 
   try {
     await withTransaction(async (conn) => {
       let previousValue;
+      // Ghi lại giá trị cũ của phí hoàn trả để phục vụ lịch sử thay đổi cho quản trị viên
       if (req.body.key === 'return_customer_fee_percent') {
-        const [previous] = await conn.query('SELECT value_json FROM system_settings WHERE setting_key = ? FOR UPDATE', [req.body.key]);
+        const [previous] = await conn.query(
+          'SELECT value_json FROM system_settings WHERE setting_key = ? FOR UPDATE',
+          [req.body.key],
+        );
         previousValue = previous.length ? Number(previous[0].value_json) : 5;
       }
-      await conn.query('INSERT INTO system_settings (setting_key, value_json, updated_by) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value_json = VALUES(value_json), updated_by = VALUES(updated_by)', [req.body.key, JSON.stringify(req.body.value), req.user.id]);
+      await conn.query(
+        `INSERT INTO system_settings (setting_key, value_json, updated_by)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           value_json = VALUES(value_json),
+           updated_by = VALUES(updated_by)`,
+        [req.body.key, JSON.stringify(req.body.value), req.user.id],
+      );
       await audit(conn, req, 'SETTING_UPDATE', 'setting', req.body.key, {
         value: req.body.value,
         ...(previousValue === undefined ? {} : { previousValue }),
       });
     });
     return sendSuccess(res, { updated: true });
-  } catch (err) { return next(err); }
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.get('/settings/return-fee/history', ...settingsGuard, async (req, res, next) => {
   try {
     const pool = getPool();
     const { page, limit, offset } = parsePagination(req.query);
-    const [[count]] = await pool.query("SELECT COUNT(*) AS total FROM audit_logs WHERE action = 'SETTING_UPDATE' AND entity_type = 'setting' AND entity_id = 'return_customer_fee_percent'");
-    const [rows] = await pool.query(`
-      SELECT a.id, a.actor_id, u.full_name AS actor_name, a.metadata_redacted, a.created_at
-      FROM audit_logs a
-      LEFT JOIN users u ON u.id = a.actor_id
-      WHERE a.action = 'SETTING_UPDATE'
-        AND a.entity_type = 'setting'
-        AND a.entity_id = 'return_customer_fee_percent'
-      ORDER BY a.id DESC
-      LIMIT ? OFFSET ?
-    `, [limit, offset]);
+    const [[count]] = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM audit_logs
+       WHERE action = 'SETTING_UPDATE'
+         AND entity_type = 'setting'
+         AND entity_id = 'return_customer_fee_percent'`,
+    );
+    const [rows] = await pool.query(
+      `SELECT a.id, a.actor_id, u.full_name AS actor_name, a.metadata_redacted, a.created_at
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.actor_id
+       WHERE a.action = 'SETTING_UPDATE'
+         AND a.entity_type = 'setting'
+         AND a.entity_id = 'return_customer_fee_percent'
+       ORDER BY a.id DESC
+       LIMIT ? OFFSET ?`,
+      [limit, offset],
+    );
     return sendSuccess(res, rows, { page, limit, total: Number(count.total) });
-  } catch (err) { return next(err); }
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.get('/audit-logs', ...settingsGuard, async (req, res, next) => {
@@ -106,4 +133,5 @@ router.get('/audit-logs', ...settingsGuard, async (req, res, next) => {
   }
 });
 
+/** Router quản trị cấu hình hệ thống và nhật ký kiểm toán. */
 export default router;

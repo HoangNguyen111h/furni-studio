@@ -7,6 +7,9 @@ import { AdminPagination } from '../components/AdminPagination.jsx';
 
 const LABELS = { OPEN: 'Mới tiếp nhận', IN_PROGRESS: 'Đang xử lý', CLOSED: 'Đã đóng' };
 
+/**
+ * Trang quản lý yêu cầu hỗ trợ và khiếu nại từ khách hàng.
+ */
 export function SupportAdminPage() {
   const notify = useNotification();
   const [requests, setRequests] = useState([]);
@@ -20,7 +23,11 @@ export function SupportAdminPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const timer = setTimeout(() => { setPage(1); setQ(searchInput.trim()); }, 300);
+    // Debounce ô tìm kiếm để tránh gửi request liên tục khi đang nhập liệu.
+    const timer = setTimeout(() => {
+      setPage(1);
+      setQ(searchInput.trim());
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -71,18 +78,32 @@ export function SupportAdminPage() {
         onSearchChange={setSearchInput}
         searchPlaceholder="Tìm theo tiêu đề, nội dung hoặc khách hàng..."
         hasActiveFilters={Boolean(searchInput || statusFilter)}
-        onReset={() => { setSearchInput(''); setQ(''); setStatusFilter(''); setPage(1); }}
+        onReset={() => {
+          setSearchInput('');
+          setQ('');
+          setStatusFilter('');
+          setPage(1);
+        }}
       >
         <select
           className="input"
           aria-label="Lọc theo tiến độ"
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả tiến độ</option>
-          {Object.entries(LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {Object.entries(LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
         </select>
-        <span className="ml-auto font-label text-label-md text-on-surface-variant tabular-nums">{total} hồ sơ</span>
+        <span className="ml-auto font-label text-label-md text-on-surface-variant tabular-nums">
+          {total} hồ sơ
+        </span>
       </AdminFilterBar>
 
       {error && <p className="error-text m-0" role="alert">{error}</p>}

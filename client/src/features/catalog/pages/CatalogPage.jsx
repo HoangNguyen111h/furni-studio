@@ -1,16 +1,19 @@
 import { useSearchParams } from 'react-router-dom';
+import { useDocumentMeta } from '../../../services/seo.js';
 import { CatalogSidebar } from '../components/CatalogSidebar.jsx';
 import { Pagination } from '../components/Pagination.jsx';
 import { ProductCard } from '../components/ProductCard.jsx';
 import { SpaceBar } from '../components/SpaceBar.jsx';
 import { useCatalog } from '../hooks/useCatalog.js';
 
+/** Trang danh mục sản phẩm: đồng bộ bộ lọc với URL query string và hiển thị lưới sản phẩm. */
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const filters = {
     page: Math.max(1, Number.parseInt(searchParams.get('page'), 10) || 1),
     roomType: searchParams.get('roomType') || '',
+    category: searchParams.get('category') || '',
     categoryId: searchParams.get('categoryId') || '',
     colorId: searchParams.get('colorId') || '',
     minPrice: searchParams.get('minPrice') || '',
@@ -20,6 +23,17 @@ export function CatalogPage() {
   };
 
   const { meta, products, pagination, loading, error } = useCatalog(filters);
+  const currentCategory = meta.categories.find(
+    (c) => (filters.category && c.slug === filters.category) || (filters.categoryId && String(c.id) === String(filters.categoryId))
+  );
+
+  useDocumentMeta({
+    title: currentCategory ? `${currentCategory.name} — Danh mục sản phẩm` : 'Danh mục sản phẩm nội thất',
+    description: currentCategory
+      ? `Khám phá các mẫu ${currentCategory.name} phong cách Japandi & Bắc Âu tại FURNI STUDIO.`
+      : 'Bộ sưu tập nội thất gỗ tự nhiên phong cách Japandi & Bắc Âu tại FURNI STUDIO.',
+    canonicalPath: currentCategory?.slug ? `/catalog?category=${currentCategory.slug}` : '/catalog',
+  });
 
   function patchFilters(patch) {
     const next = new URLSearchParams(searchParams);
@@ -27,6 +41,7 @@ export function CatalogPage() {
       if (v) next.set(k, String(v));
       else next.delete(k);
     }
+    // Reset về trang 1 khi thay đổi điều kiện lọc khác ngoài tham số page.
     if (!('page' in patch)) next.delete('page');
     setSearchParams(next);
   }

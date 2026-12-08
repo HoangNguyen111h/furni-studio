@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useDocumentMeta } from '../../../services/seo.js';
 import { openChat } from '../../ai/openChat.js';
 
 const STATS = [
@@ -49,7 +50,15 @@ const PROCESS_STEPS = [
   },
 ];
 
+/**
+ * Trang giới thiệu thương hiệu FURNI STUDIO, vật liệu và quy trình sản xuất.
+ */
 export function AboutPage() {
+  useDocumentMeta({
+    title: 'Giới thiệu thương hiệu',
+    description: 'Câu chuyện thương hiệu FURNI STUDIO — nội thất gỗ tự nhiên phong cách Japandi & Bắc Âu.',
+    canonicalPath: '/about',
+  });
   return (
     <section className="flex flex-col gap-gutter-xl">
       {/* 1. Editorial Hero */}

@@ -22,6 +22,7 @@ function getPriceDisplay(variants = []) {
   return min === max ? formatVnd(min) : `${formatVnd(min)} – ${formatVnd(max)}`;
 }
 
+/** Hộp thoại so sánh thông số và giá giữa sản phẩm hiện tại với các sản phẩm cùng danh mục. */
 export function ProductCompareModal({ open, currentProduct, onClose }) {
   const [candidates, setCandidates] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -41,11 +42,13 @@ export function ProductCompareModal({ open, currentProduct, onClose }) {
         const catRes = await apiRequest('/categories');
         const categories = catRes.data || [];
         const currentCat = categories.find((c) => String(c.id) === String(currentProduct.category_id));
+        // Mở rộng sang danh mục cha nếu có để tìm đủ sản phẩm đối chiếu cùng nhóm.
         const targetCategoryId = currentCat?.parent_id || currentProduct.category_id;
 
         const res = await apiRequest(`/products?categoryId=${encodeURIComponent(targetCategoryId)}&limit=100`);
         if (!active) return;
         const others = (res.data || []).filter((p) => String(p.id) !== String(currentProduct.id));
+        // Ưu tiên sản phẩm cùng danh mục con lên đầu danh sách.
         others.sort((a, b) => {
           const aExact = String(a.category_id) === String(currentProduct.category_id) ? 0 : 1;
           const bExact = String(b.category_id) === String(currentProduct.category_id) ? 0 : 1;
@@ -64,6 +67,7 @@ export function ProductCompareModal({ open, currentProduct, onClose }) {
     };
   }, [open, currentProduct?.id, currentProduct?.category_id]);
 
+  // Chỉ tải chi tiết (variants, chất liệu, kích thước) cho các sản phẩm được chọn mà chưa có trong cache.
   useEffect(() => {
     if (!open) return;
     const missingIds = selectedIds.filter((id) => !detailsById[id]);
@@ -88,6 +92,7 @@ export function ProductCompareModal({ open, currentProduct, onClose }) {
     };
   }, [open, selectedIds, detailsById]);
 
+  // Chỉ tải chi tiết (variants, chất liệu, kích thước) cho các sản phẩm được chọn mà chưa có trong cache.
   useEffect(() => {
     if (!open) return;
     function handleEsc(e) {
@@ -261,7 +266,7 @@ export function ProductCompareModal({ open, currentProduct, onClose }) {
                             )}
                           </div>
                           <Link
-                            to={`/products/${p.id}`}
+                            to={`/products/${p.slug || p.id}`}
                             onClick={onClose}
                             className="font-title text-title-md text-on-surface hover:text-primary line-clamp-2 min-h-[44px]"
                           >

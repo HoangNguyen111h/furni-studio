@@ -8,6 +8,7 @@ import { AddressMiniMap, reverseGeocodeCoords } from './AddressMiniMap.jsx';
 
 const emptyAddress = { recipientName: '', phone: '', province: '', district: '', ward: '', streetAddress: '' };
 
+// Tạo danh sách truy vấn địa chỉ từ chi tiết đến tổng quát để fallback khi geocode bản đồ.
 function buildAddressQueries({ streetAddress, ward, district, province }) {
   const full = [streetAddress, ward, district, province, 'Việt Nam'].filter(Boolean).join(', ');
   const area = [ward, district, province, 'Việt Nam'].filter(Boolean).join(', ');
@@ -16,6 +17,7 @@ function buildAddressQueries({ streetAddress, ward, district, province }) {
   return [full, area, districtLevel, cityOnly].filter((q, idx, arr) => q && arr.indexOf(q) === idx);
 }
 
+/** Trang thanh toán: chọn địa chỉ/GPS, tính báo giá vận chuyển + voucher, và tạo đơn hàng COD hoặc VNPay. */
 export function CheckoutPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -42,6 +44,7 @@ export function CheckoutPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Giữ nguyên Idempotency-Key cho cùng một lần thử đặt hàng để tránh tạo trùng đơn khi mạng chập chờn.
   const requestKeyRef = useRef(crypto.randomUUID());
 
   useEffect(() => {
@@ -49,7 +52,11 @@ export function CheckoutPage() {
     if (isBuyNow) {
       buyNowItem = location.state?.buyNowItem || null;
       if (!buyNowItem) {
-        try { buyNowItem = JSON.parse(sessionStorage.getItem('buy_now_item') || 'null'); } catch { buyNowItem = null; }
+        try {
+          buyNowItem = JSON.parse(sessionStorage.getItem('buy_now_item') || 'null');
+        } catch {
+          buyNowItem = null;
+        }
       }
     } else {
       sessionStorage.removeItem('buy_now_item');
@@ -251,6 +258,7 @@ export function CheckoutPage() {
           sessionStorage.removeItem('buy_now_item');
           window.location.assign(payment.data.paymentUrl);
         } catch (payErr) {
+          // Hủy đơn vừa tạo nếu khởi tạo cổng thanh toán thất bại và cấp Idempotency-Key mới cho lần thử lại.
           await apiRequest(`/orders/${result.data.id}/cancel`, {
             method: 'POST',
             body: { reason: 'Payment gateway init failed' },
@@ -267,6 +275,7 @@ export function CheckoutPage() {
     } catch (err) {
       setError(err.message);
       notify?.error(err.message);
+      // Làm mới báo giá nếu giá/tồn kho hoặc voucher vừa thay đổi (409).
       if (err.status === 409) fetchQuote(couponCode);
     } finally {
       setBusy(false);

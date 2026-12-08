@@ -7,26 +7,71 @@ import { z } from 'zod';
 import { validate } from '../../middleware/validate.js';
 import { dashboard } from './dashboard.controller.js';
 
+/** Router báo cáo thống kê dành cho quản trị viên/nhân viên có quyền `reports.view`. */
 const router = Router();
 router.use(authenticate, requireRoles('ADMIN', 'STAFF'), requirePermission('reports.view'));
 
-router.get('/dashboard', validate({ query: z.object({ days: z.coerce.number().int().refine((day) => [7, 14, 30].includes(day)).default(14) }) }), dashboard);
+router.get(
+  '/dashboard',
+  validate({
+    query: z.object({
+      days: z.coerce
+        .number()
+        .int()
+        .refine((day) => [7, 14, 30].includes(day))
+        .default(14),
+    }),
+  }),
+  dashboard
+);
 
 router.get('/sales', async (_req, res, next) => {
   try {
     const pool = getPool();
     const [[orders], [cost], [refunds], [returnedCost]] = await Promise.all([
-      pool.query("SELECT COUNT(*) AS completed_orders, COALESCE(SUM(subtotal - discount_total), 0) AS goods_revenue, COALESCE(SUM(shipping_fee), 0) AS shipping_revenue FROM orders WHERE status = 'COMPLETED'"),
-      pool.query("SELECT COALESCE(SUM(oi.quantity * oi.unit_cost_snapshot), 0) AS cost_of_goods FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.status = 'COMPLETED'"),
-      pool.query("SELECT COALESCE(SUM(r.amount), 0) AS completed_refunds FROM refunds r JOIN payments p ON p.id = r.payment_id JOIN orders o ON o.id = p.order_id WHERE r.status = 'COMPLETED' AND o.status = 'COMPLETED'"),
-      pool.query("SELECT COALESCE(SUM(ri.restock_quantity * oi.unit_cost_snapshot), 0) AS returned_cost FROM return_items ri JOIN order_items oi ON oi.id = ri.order_item_id JOIN return_requests rr ON rr.id = ri.return_id JOIN orders o ON o.id = rr.order_id JOIN refunds r ON r.return_id = rr.id AND r.status = 'COMPLETED' WHERE o.status = 'COMPLETED'"),
+      pool.query(
+        `SELECT COUNT(*) AS completed_orders,
+                COALESCE(SUM(subtotal - discount_total), 0) AS goods_revenue,
+                COALESCE(SUM(shipping_fee), 0) AS shipping_revenue
+         FROM orders
+         WHERE status = 'COMPLETED'`
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(oi.quantity * oi.unit_cost_snapshot), 0) AS cost_of_goods
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         WHERE o.status = 'COMPLETED'`
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(r.amount), 0) AS completed_refunds
+         FROM refunds r
+         JOIN payments p ON p.id = r.payment_id
+         JOIN orders o ON o.id = p.order_id
+         WHERE r.status = 'COMPLETED' AND o.status = 'COMPLETED'`
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(ri.restock_quantity * oi.unit_cost_snapshot), 0) AS returned_cost
+         FROM return_items ri
+         JOIN order_items oi ON oi.id = ri.order_item_id
+         JOIN return_requests rr ON rr.id = ri.return_id
+         JOIN orders o ON o.id = rr.order_id
+         JOIN refunds r ON r.return_id = rr.id AND r.status = 'COMPLETED'
+         WHERE o.status = 'COMPLETED'`
+      ),
     ]);
     const gross = BigInt(orders[0].goods_revenue);
     const returned = BigInt(refunds[0].completed_refunds);
+    // Trừ giá vốn của hàng hoàn đã nhập kho lại để tránh đội chi phí giá vốn
     const netCost = BigInt(cost[0].cost_of_goods) - BigInt(returnedCost[0].returned_cost);
-    return sendSuccess(res, { completed_orders: orders[0].completed_orders, gross_revenue: String(gross),
-      net_goods_revenue: String(gross - returned), shipping_revenue: orders[0].shipping_revenue,
-      completed_refunds: refunds[0].completed_refunds, cost_of_goods: String(netCost), gross_profit: String(gross - returned - netCost) });
+    return sendSuccess(res, {
+      completed_orders: orders[0].completed_orders,
+      gross_revenue: String(gross),
+      net_goods_revenue: String(gross - returned),
+      shipping_revenue: orders[0].shipping_revenue,
+      completed_refunds: refunds[0].completed_refunds,
+      cost_of_goods: String(netCost),
+      gross_profit: String(gross - returned - netCost),
+    });
   } catch (err) {
     return next(err);
   }
@@ -67,18 +112,31 @@ router.get('/ai', async (_req, res, next) => {
 router.get('/customers', async (_req, res, next) => {
   try {
     const [[counts], [buyers]] = await Promise.all([
-      getPool().query("SELECT COUNT(*) AS customers FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'CUSTOMER'"),
+      getPool().query(
+        "SELECT COUNT(*) AS customers FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'CUSTOMER'"
+      ),
       getPool().query("SELECT COUNT(DISTINCT user_id) AS buyers FROM orders WHERE status = 'COMPLETED'"),
     ]);
     return sendSuccess(res, { customers: counts[0].customers, buyers: buyers[0].buyers });
-  } catch (err) { return next(err); }
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.get('/vouchers', async (_req, res, next) => {
   try {
-    const [rows] = await getPool().query("SELECT c.code, COUNT(cr.id) AS uses FROM coupons c LEFT JOIN coupon_redemptions cr ON cr.coupon_id = c.id AND cr.status = 'USED' GROUP BY c.id, c.code ORDER BY uses DESC LIMIT 100");
+    const [rows] = await getPool().query(
+      `SELECT c.code, COUNT(cr.id) AS uses
+       FROM coupons c
+       LEFT JOIN coupon_redemptions cr ON cr.coupon_id = c.id AND cr.status = 'USED'
+       GROUP BY c.id, c.code
+       ORDER BY uses DESC
+       LIMIT 100`
+    );
     return sendSuccess(res, rows);
-  } catch (err) { return next(err); }
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.get('/overview', async (req, res, next) => {

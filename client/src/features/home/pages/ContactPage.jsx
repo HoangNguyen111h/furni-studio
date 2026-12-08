@@ -1,11 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDocumentMeta } from '../../../services/seo.js';
 import { useAuth } from '../../../app/AuthContext.jsx';
 import { useNotification } from '../../../app/NotificationContext.jsx';
 import { apiRequest } from '../../../services/api.js';
 import { openChat } from '../../ai/openChat.js';
 
+/**
+ * Trang liên hệ showroom và gửi phiếu yêu cầu tư vấn thiết kế nội thất.
+ */
 export function ContactPage() {
+  useDocumentMeta({
+    title: 'Liên hệ tư vấn',
+    description: 'Liên hệ showroom FURNI STUDIO tại TP.HCM & Hà Nội hoặc gửi yêu cầu tư vấn kích thước, phối màu nội thất.',
+    canonicalPath: '/contact',
+  });
   const { user } = useAuth();
   const notify = useNotification();
   const [form, setForm] = useState({ type: 'SIZE_ADVICE', subject: '', description: '' });
@@ -14,6 +23,7 @@ export function ContactPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    // Khách chưa đăng nhập không tạo được ticket gắn tài khoản nên chỉ hiển thị hướng dẫn liên hệ.
     if (!user) {
       setSent(true);
       notify?.success('Đã ghi nhận thông tin. Vui lòng liên hệ hotline 1900 6868 hoặc đăng nhập để theo dõi phản hồi.');

@@ -2,20 +2,40 @@ import { ZodError } from 'zod';
 import { AppError, Errors } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
 
+// Ẩn log lỗi 4xx/validation khi chạy bộ test để giữ output test sạch sẽ
 const IS_TEST_RUNNER = process.argv.some((arg) => arg.includes('tests'));
 
+/**
+ * Middleware xử lý route không tồn tại, chuyển tiếp lỗi 404 về errorHandler.
+ */
 export function notFoundHandler(_req, _res, next) {
   next(Errors.notFound('Không tìm thấy đường dẫn API'));
 }
 
+/**
+ * Middleware xử lý lỗi tập trung cho toàn bộ ứng dụng Express.
+ */
 export function errorHandler(err, req, res, _next) {
   const requestId = req.requestId || 'unknown';
 
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
-      logger.error('Application error', { requestId, method: req.method, path: req.originalUrl, code: err.code, message: err.message });
+      logger.error('Application error', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        code: err.code,
+        message: err.message,
+      });
     } else if (!IS_TEST_RUNNER) {
-      logger.warn('Request rejected', { requestId, method: req.method, path: req.originalUrl, statusCode: err.statusCode, code: err.code, message: err.message });
+      logger.warn('Request rejected', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: err.statusCode,
+        code: err.code,
+        message: err.message,
+      });
     }
     return res.status(err.statusCode).json({
       error: {
@@ -55,9 +75,13 @@ export function errorHandler(err, req, res, _next) {
     });
   }
 
+  // Ánh xạ lỗi trùng khóa duy nhất MySQL sang HTTP 409 kèm thông báo rõ ràng
   if (err?.code === 'ER_DUP_ENTRY') {
-    const duplicate = /uq_users_phone/.test(err.sqlMessage || err.message || '') ? 'Phone number is already registered'
-      : /uq_users_email/.test(err.sqlMessage || err.message || '') ? 'Email is already registered' : null;
+    const duplicate = /uq_users_phone/.test(err.sqlMessage || err.message || '')
+      ? 'Phone number is already registered'
+      : /uq_users_email/.test(err.sqlMessage || err.message || '')
+        ? 'Email is already registered'
+        : null;
     return res.status(409).json({
       error: {
         code: 'CONFLICT',

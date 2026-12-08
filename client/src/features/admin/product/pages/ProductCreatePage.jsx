@@ -7,6 +7,10 @@ import { useAdminProducts } from '../hooks/useAdminProducts.js';
 import { useProductMutations } from '../hooks/useProductMutations.js';
 import { toSlug } from '../product.schema.js';
 
+/**
+ * Trang tạo mới sản phẩm nội thất ở trạng thái bản nháp (DRAFT),
+ * sau đó chuyển sang trang chỉnh sửa để thêm biến thể SKU và hình ảnh.
+ */
 export function ProductCreatePage() {
   const navigate = useNavigate();
   const notify = useNotification();

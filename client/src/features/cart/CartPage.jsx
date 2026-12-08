@@ -5,6 +5,7 @@ import { resolveCartItemImage, useCart } from '../../app/CartContext.jsx';
 import { useNotification } from '../../app/NotificationContext.jsx';
 import { apiRequest, formatVnd } from '../../services/api.js';
 
+/** Trang giỏ hàng: hỗ trợ cập nhật số lượng cho cả khách vãng lai (localStorage) và tài khoản đã đăng nhập. */
 export function CartPage() {
   const { user } = useAuth();
   const { refreshCart } = useCart();
@@ -49,6 +50,7 @@ export function CartPage() {
     } catch (err) {
       setError(err.message);
       notify?.error(err.message);
+      // Khi có xung đột tồn kho (409), tải lại giỏ để đồng bộ số lượng khả dụng mới nhất từ server.
       if (user && err.status === 409) await refresh().catch(() => {});
     } finally {
       setBusy(false);
@@ -224,11 +226,15 @@ export function CartPage() {
               </div>
             </div>
             {user ? (
-              hasUnavailableItems ? <p className="m-0 rounded-md bg-error-container p-3 text-body-sm text-error" role="alert">
-                Một số sản phẩm không còn đủ hàng. Hãy điều chỉnh số lượng hoặc xóa sản phẩm trước khi thanh toán.
-              </p> : <Link className="btn w-full justify-center" to="/checkout">
-                Tiến hành thanh toán
-              </Link>
+              hasUnavailableItems ? (
+                <p className="m-0 rounded-md bg-error-container p-3 text-body-sm text-error" role="alert">
+                  Một số sản phẩm không còn đủ hàng. Hãy điều chỉnh số lượng hoặc xóa sản phẩm trước khi thanh toán.
+                </p>
+              ) : (
+                <Link className="btn w-full justify-center" to="/checkout">
+                  Tiến hành thanh toán
+                </Link>
+              )
             ) : (
               <div className="flex flex-col gap-2">
                 <p className="text-body-sm text-on-surface-variant m-0">

@@ -4,6 +4,7 @@ import { useAuth } from '../../../app/AuthContext.jsx';
 import { resolveCartItemImage, useCart } from '../../../app/CartContext.jsx';
 import { useNotification } from '../../../app/NotificationContext.jsx';
 import { apiRequest, formatVnd } from '../../../services/api.js';
+import { useDocumentMeta } from '../../../services/seo.js';
 import { ProductCard } from '../components/ProductCard.jsx';
 import { ProductCompareModal } from '../components/ProductCompareModal.jsx';
 import { ProductGallery } from '../components/ProductGallery.jsx';
@@ -41,6 +42,12 @@ export function ProductDetailPage() {
   useEffect(() => {
     setCompareOpen(false);
   }, [id]); // 'desc' | 'warranty' | 'reviews'
+
+  useDocumentMeta({
+    title: product?.name || 'Chi tiết sản phẩm',
+    description: product?.description || undefined,
+    canonicalPath: product ? `/products/${product.slug || product.id}` : undefined,
+  });
 
   useEffect(() => {
     if (product?.variants?.length) {

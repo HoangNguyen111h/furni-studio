@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchCatalogMeta, fetchPublicProducts } from '../catalog.api.js';
 
+/** Hook tải metadata (danh mục, màu sắc) và danh sách sản phẩm phân trang theo bộ lọc hiện tại. */
 export function useCatalog(filters) {
   const [meta, setMeta] = useState({ categories: [], colors: [] });
   const [products, setProducts] = useState([]);
@@ -15,6 +16,7 @@ export function useCatalog(filters) {
   }, []);
 
   useEffect(() => {
+    // Cờ active tránh ghi đè state khi người dùng đổi bộ lọc trước lúc request cũ hoàn tất.
     let active = true;
     setLoading(true);
     setError('');
@@ -40,6 +42,7 @@ export function useCatalog(filters) {
   }, [
     filters.page,
     filters.roomType,
+    filters.category,
     filters.categoryId,
     filters.colorId,
     filters.minPrice,

@@ -12,6 +12,10 @@ const ROOM_TYPES = [
   { id: 'ENTRYWAY', name: 'Sảnh / Lối vào' },
 ];
 
+/**
+ * Biểu mẫu thông tin cơ bản, phân loại, phong cách và lắp đặt cho sản phẩm nội thất.
+ * Có thể dùng độc lập (`<form>`) hoặc nhúng dạng phân vùng (`sectionOnly`).
+ */
 export function ProductForm({
   initial = {}, meta, busy, submitLabel = 'Lưu sản phẩm', hideSubmit = false,
   sectionOnly = false, onChange, onSubmit, onNameChange,
@@ -44,6 +48,7 @@ export function ProductForm({
   onChangeRef.current = onChange;
 
   useEffect(() => {
+    // Phát payload mới lên component cha qua ref để không phụ thuộc identity của callback `onChange`.
     onChangeRef.current?.(productPayload(form));
   }, [form]);
 
@@ -255,15 +260,29 @@ export function ProductForm({
             </div>
             {onCreateStyle && (
               <div className="flex items-center gap-2 max-w-sm mt-3">
-                <input className="input h-8 text-body-sm flex-1" placeholder="Thêm phong cách mới..." value={newStyleName} onChange={(e) => setNewStyleName(e.target.value)} />
-                <button type="button" className="btn btn-outline h-8 px-3 text-body-sm" onClick={async () => {
-                  if (!newStyleName.trim()) return;
-                  const created = await onCreateStyle(newStyleName.trim());
-                  if (created?.id) {
-                    setForm((prev) => ({ ...prev, styleIds: [...new Set([...prev.styleIds, String(created.id)])] }));
-                    setNewStyleName('');
-                  }
-                }}>+ Thêm</button>
+                <input
+                  className="input h-8 text-body-sm flex-1"
+                  placeholder="Thêm phong cách mới..."
+                  value={newStyleName}
+                  onChange={(e) => setNewStyleName(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline h-8 px-3 text-body-sm"
+                  onClick={async () => {
+                    if (!newStyleName.trim()) return;
+                    const created = await onCreateStyle(newStyleName.trim());
+                    if (created?.id) {
+                      setForm((prev) => ({
+                        ...prev,
+                        styleIds: [...new Set([...prev.styleIds, String(created.id)])],
+                      }));
+                      setNewStyleName('');
+                    }
+                  }}
+                >
+                  + Thêm
+                </button>
               </div>
             )}
           </div>

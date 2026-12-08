@@ -44,6 +44,9 @@ function getInitials(name) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+/**
+ * Trang quản lý tài khoản khách hàng gồm 6 tab: hồ sơ/bảo mật, sổ địa chỉ, yêu thích, voucher, thông báo và hỗ trợ.
+ */
 export function AccountPage() {
   const notify = useNotification();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -71,6 +74,7 @@ export function AccountPage() {
       apiRequest('/me'),
       apiRequest('/me/addresses'),
       apiRequest('/me/wishlist'),
+      // Không để lỗi API voucher làm gián đoạn việc tải các mục tài khoản chính.
       apiRequest('/coupons/available').catch(() => ({ data: [] })),
       apiRequest('/notifications'),
       apiRequest('/support'),
@@ -83,6 +87,7 @@ export function AccountPage() {
     setSupport(s.data || []);
   }
 
+  // Đồng bộ tab đang chọn khi URL thay đổi (ví dụ điều hướng từ dropdown thông báo trên Header).
   useEffect(() => {
     if (requestedTab && TABS.some((t) => t.key === requestedTab)) {
       setActiveTab(requestedTab);
@@ -101,7 +106,9 @@ export function AccountPage() {
     try {
       const result = await task();
       await refresh();
-      if (successMessage) notify?.success(typeof successMessage === 'function' ? successMessage(result) : successMessage);
+      if (successMessage) {
+        notify?.success(typeof successMessage === 'function' ? successMessage(result) : successMessage);
+      }
     } catch (err) {
       setError(err.message);
       notify?.error(err.message);

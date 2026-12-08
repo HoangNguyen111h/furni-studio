@@ -4,8 +4,11 @@ import { validate } from '../../middleware/validate.js';
 import * as ctrl from './cart.controller.js';
 import * as schema from './cart.schema.js';
 
+/** Router thao tác giỏ hàng (`/cart`). */
 export const cartRouter = Router();
+/** Router quản lý danh sách sản phẩm yêu thích (`/wishlist`). */
 export const wishlistRouter = Router();
+/** Router tính báo giá thanh toán (`/checkout`). */
 export const checkoutRouter = Router();
 
 cartRouter.use(authenticate);

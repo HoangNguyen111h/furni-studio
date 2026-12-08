@@ -22,6 +22,7 @@ import { SupportThreadPage } from '../features/account/SupportThreadPage.jsx';
 import { useAuth } from './AuthContext.jsx';
 import { adminHome, INTERNAL_ROLES } from '../features/admin/adminAccess.js';
 
+// Helper chuyển named export thành default export để tương thích React.lazy.
 const lazyNamed = (loader, exportName) =>
   lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
 
@@ -51,44 +52,182 @@ function withSuspense(element) {
 function AdminIndex() {
   const { user } = useAuth();
   const home = adminHome(user);
-  return home ? <Navigate to={home} replace /> : <div className="card" role="status">Tài khoản chưa được cấp quyền quản trị. Vui lòng liên hệ quản trị viên.</div>;
+  return home ? (
+    <Navigate to={home} replace />
+  ) : (
+    <div className="card" role="status">
+      Tài khoản chưa được cấp quyền quản trị. Vui lòng liên hệ quản trị viên.
+    </div>
+  );
 }
 
 function area(permission, element) {
   return <ProtectedRoute permission={permission}>{withSuspense(element)}</ProtectedRoute>;
 }
 
+/**
+ * Cấu hình router chính của ứng dụng gồm khu vực cửa hàng (`/`) và khu vực quản trị (`/admin`).
+ */
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <Layout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'about', element: <PageContainer><AboutPage /></PageContainer> },
-      { path: 'contact', element: <PageContainer><ContactPage /></PageContainer> },
-      { path: 'catalog', element: <PageContainer><CatalogPage /></PageContainer> },
-      { path: 'products/:id', element: <PageContainer><ProductDetailPage /></PageContainer> },
-      { path: 'login', element: <PageContainer><LoginPage /></PageContainer> },
-      { path: 'register', element: <PageContainer><RegisterPage /></PageContainer> },
-      { path: 'forgot-password', element: <PageContainer><ForgotPasswordPage /></PageContainer> },
-      { path: 'reset-password', element: <PageContainer><ResetPasswordPage /></PageContainer> },
-      { path: 'cart', element: <PageContainer><CartPage /></PageContainer> },
-      { path: 'checkout', element: <ProtectedRoute><PageContainer><CheckoutPage /></PageContainer></ProtectedRoute> },
-      { path: 'payment/return', element: <ProtectedRoute><PageContainer><PaymentReturnPage /></PageContainer></ProtectedRoute> },
-      { path: 'thanh-toan/ket-qua', element: <ProtectedRoute><PageContainer><PaymentReturnPage /></PageContainer></ProtectedRoute> },
+      {
+        path: 'about',
+        element: (
+          <PageContainer>
+            <AboutPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'contact',
+        element: (
+          <PageContainer>
+            <ContactPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'catalog',
+        element: (
+          <PageContainer>
+            <CatalogPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'products/:id',
+        element: (
+          <PageContainer>
+            <ProductDetailPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'login',
+        element: (
+          <PageContainer>
+            <LoginPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'register',
+        element: (
+          <PageContainer>
+            <RegisterPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'forgot-password',
+        element: (
+          <PageContainer>
+            <ForgotPasswordPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'reset-password',
+        element: (
+          <PageContainer>
+            <ResetPasswordPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'cart',
+        element: (
+          <PageContainer>
+            <CartPage />
+          </PageContainer>
+        ),
+      },
+      {
+        path: 'checkout',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <CheckoutPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'payment/return',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <PaymentReturnPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'thanh-toan/ket-qua',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <PaymentReturnPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
+      // Chuyển hướng đường dẫn /ai về trang chủ và mở sẵn khung chat AI.
       { path: 'ai', element: <Navigate to="/" replace state={{ openChat: true }} /> },
       {
         path: 'orders',
         element: (
           <ProtectedRoute>
-            <PageContainer><OrdersPage /></PageContainer>
+            <PageContainer>
+              <OrdersPage />
+            </PageContainer>
           </ProtectedRoute>
         ),
       },
-      { path: 'orders/:id', element: <ProtectedRoute><PageContainer><OrderDetailPage /></PageContainer></ProtectedRoute> },
-      { path: 'returns', element: <ProtectedRoute><PageContainer><ReturnsTrackingPage /></PageContainer></ProtectedRoute> },
-      { path: 'account', element: <ProtectedRoute><PageContainer><AccountPage /></PageContainer></ProtectedRoute> },
-      { path: 'support/:id', element: <ProtectedRoute><PageContainer><SupportThreadPage /></PageContainer></ProtectedRoute> },
+      {
+        path: 'orders/:id',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <OrderDetailPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'returns',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <ReturnsTrackingPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'account',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <AccountPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'support/:id',
+        element: (
+          <ProtectedRoute>
+            <PageContainer>
+              <SupportThreadPage />
+            </PageContainer>
+          </ProtectedRoute>
+        ),
+      },
     ],
   },
   {
@@ -108,7 +247,13 @@ export const router = createBrowserRouter([
       { path: 'inventory', element: area('inventory.manage', <InventoryPage />) },
       { path: 'orders', element: area('orders.manage', <AdminOrdersPage />) },
       { path: 'orders/:id', element: area('orders.manage', <AdminOrderDetailPage />) },
-      { path: 'returns', element: area(['returns.manage', 'returns.view', 'returns.review', 'returns.pickup', 'returns.receive'], <AdminReturnsPage />) },
+      {
+        path: 'returns',
+        element: area(
+          ['returns.manage', 'returns.view', 'returns.review', 'returns.pickup', 'returns.receive'],
+          <AdminReturnsPage />
+        ),
+      },
       { path: 'payments', element: area('payments.manage', <AdminPaymentsPage />) },
       { path: 'commerce', element: <AdminIndex /> },
       { path: 'vouchers', element: area('marketing.manage', <VoucherPage />) },
@@ -119,7 +264,10 @@ export const router = createBrowserRouter([
       { path: 'support', element: area('support.manage', <SupportAdminPage />) },
       { path: 'marketing', element: area('marketing.manage', <MarketingPage />) },
       { path: 'support/:id', element: area('support.manage', <SupportThreadPage admin />) },
-      { path: 'settings', element: <ProtectedRoute roles={['ADMIN']}>{withSuspense(<SettingsPage />)}</ProtectedRoute> },
+      {
+        path: 'settings',
+        element: <ProtectedRoute roles={['ADMIN']}>{withSuspense(<SettingsPage />)}</ProtectedRoute>,
+      },
     ],
   },
 ]);

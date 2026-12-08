@@ -6,6 +6,9 @@ import { validateResetPasswordForm } from '../auth.schema.js';
 import { AuthInput, AuthShell } from '../components/AuthShell.jsx';
 import { useAuthForm } from '../hooks/useAuthForm.js';
 
+/**
+ * Trang đặt lại mật khẩu mới bằng mã xác thực từ query string hoặc nhập tay.
+ */
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const notify = useNotification();

@@ -1,3 +1,6 @@
+/**
+ * Tạo middleware kiểm tra và chuẩn hóa params, query, body theo schema Zod.
+ */
 export function validate(schemas) {
   return (req, _res, next) => {
     try {

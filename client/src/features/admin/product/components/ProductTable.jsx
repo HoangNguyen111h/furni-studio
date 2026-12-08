@@ -15,6 +15,9 @@ const STATUS_BADGE = {
   DISCONTINUED: 'bg-error-container text-on-error-container',
 };
 
+/**
+ * Bảng danh sách sản phẩm quản trị hỗ trợ chọn hàng loạt và thao tác nhanh trạng thái.
+ */
 export function ProductTable({
   products,
   selectedIds = [],

@@ -10,6 +10,10 @@ import { bulkUpdateProductStatus } from '../admin-product.api.js';
 import { useAdminProducts } from '../hooks/useAdminProducts.js';
 import { useProductMutations } from '../hooks/useProductMutations.js';
 
+/**
+ * Trang danh sách sản phẩm quản trị: lọc, tìm kiếm, cập nhật trạng thái hàng loạt,
+ * tạo nhanh sản phẩm và import hàng loạt từ Excel.
+ */
 export function ProductListPage() {
   const notify = useNotification();
   const [filters, setFilters] = useState({ q: '', categoryId: '', status: '' });
@@ -20,8 +24,14 @@ export function ProductListPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const { products, meta, total, loading, error, reload, reloadMeta } = useAdminProducts(query, page);
+
   useEffect(() => {
-    const timer = setTimeout(() => { setPage(1); setSelectedIds([]); setQuery(filters); }, 350);
+    // Debounce bộ lọc để tránh gọi API liên tục khi đang gõ từ khóa và reset vùng chọn.
+    const timer = setTimeout(() => {
+      setPage(1);
+      setSelectedIds([]);
+      setQuery(filters);
+    }, 350);
     return () => clearTimeout(timer);
   }, [filters]);
   const { updateProduct, busy } = useProductMutations(reload);
@@ -73,10 +83,15 @@ export function ProductListPage() {
         title="Quản lý sản phẩm nội thất"
         subtitle="Quản lý mẫu thiết kế, biến thể SKU, hình ảnh thực tế và trạng thái công bố."
         actions={
-          <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-outline" onClick={() => setImportOpen(true)}>Import Excel</button><button type="button" className="btn" onClick={() => setCreateOpen(true)}>
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-            <span>Tạo sản phẩm mới</span>
-          </button></div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-outline" onClick={() => setImportOpen(true)}>
+              Import Excel
+            </button>
+            <button type="button" className="btn" onClick={() => setCreateOpen(true)}>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span>Tạo sản phẩm mới</span>
+            </button>
+          </div>
         }
       />
 
@@ -125,7 +140,16 @@ export function ProductListPage() {
         />
       )}
 
-      <AdminPagination page={page} total={total} limit={20} loading={loading} onPageChange={(next) => { setSelectedIds([]); setPage(next); }} />
+      <AdminPagination
+        page={page}
+        total={total}
+        limit={20}
+        loading={loading}
+        onPageChange={(next) => {
+          setSelectedIds([]);
+          setPage(next);
+        }}
+      />
       <ProductCreateModal
         open={createOpen}
         meta={meta}

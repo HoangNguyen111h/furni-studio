@@ -1,5 +1,8 @@
 import { openChat } from '../../ai/openChat.js';
 
+/**
+ * Khối giới thiệu tính năng tư vấn nội thất bằng AI trên trang chủ.
+ */
 export function AiStudioSection() {
   return (
     <section className="max-w-7xl mx-auto px-gutter-md lg:px-page-margin py-section-sm lg:py-section-lg">

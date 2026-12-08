@@ -15,6 +15,7 @@ const RETURN_EVIDENCE_PERMISSIONS = [
   'returns.receive',
 ];
 
+/** Kiểm tra quyền truy cập tệp media riêng tư (chủ sở hữu, ADMIN hoặc nhân sự có quyền tương ứng). */
 export function canAccessPrivateMedia(user, asset) {
   if (!user) return false;
   if (asset.owner_user_id && String(asset.owner_user_id) === String(user.id)) return true;
@@ -31,10 +32,14 @@ export function canAccessPrivateMedia(user, asset) {
   return false;
 }
 
+/** Route proxy tải nội dung media có xác thực và ký URL tạm thời từ Cloudinary. */
 router.get('/:id/content', authenticate, async (req, res, next) => {
   try {
     const pool = getPool();
-    const [rows] = await pool.query('SELECT * FROM media_assets WHERE id = ? AND (expires_at IS NULL OR expires_at > NOW(3)) LIMIT 1', [req.params.id]);
+    const [rows] = await pool.query(
+      'SELECT * FROM media_assets WHERE id = ? AND (expires_at IS NULL OR expires_at > NOW(3)) LIMIT 1',
+      [req.params.id]
+    );
     if (rows.length === 0) throw Errors.notFound('Media not found');
     const asset = rows[0];
 
@@ -61,6 +66,7 @@ router.get('/:id/content', authenticate, async (req, res, next) => {
 
     const arrayBuf = await upstream.arrayBuffer();
     res.setHeader('Content-Type', asset.mime_type);
+    // Không cho trình duyệt/proxy lưu cache nội dung media riêng tư
     res.setHeader('Cache-Control', 'private, no-store');
     return res.send(Buffer.from(arrayBuf));
   } catch (err) {

@@ -1,3 +1,6 @@
+/**
+ * Thẻ hiển thị chỉ số thống kê nhanh ở đầu các trang quản trị.
+ */
 export function StatCard({ icon, label, value, tone = 'default' }) {
   const toneStyles = {
     default: 'bg-surface-container-low text-on-surface',
@@ -21,6 +24,9 @@ export function StatCard({ icon, label, value, tone = 'default' }) {
   );
 }
 
+/**
+ * Phần đầu trang quản trị gồm nhãn phân loại, tiêu đề, mô tả và cụm nút thao tác.
+ */
 export function AdminPageHeader({ eyebrow, title, subtitle, actions }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-md">
@@ -38,6 +44,9 @@ export function AdminPageHeader({ eyebrow, title, subtitle, actions }) {
   );
 }
 
+/**
+ * Khối hiển thị trạng thái trống khi danh sách quản trị chưa có dữ liệu.
+ */
 export function EmptyState({ icon = 'inbox', title, subtitle, action }) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
@@ -61,20 +70,40 @@ const BADGE_TONES = {
   neutral: 'bg-surface-container-low text-on-surface-variant',
 };
 
+/**
+ * Nhãn trạng thái màu sắc theo ngữ nghĩa (success, warning, error, primary, neutral).
+ */
 export function StatusBadge({ tone = 'neutral', children }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label text-label-sm ${BADGE_TONES[tone] || BADGE_TONES.neutral}`}>
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label text-label-sm ${
+        BADGE_TONES[tone] || BADGE_TONES.neutral
+      }`}
+    >
       {children}
     </span>
   );
 }
 
-export function AdminFilterBar({ search, onSearchChange, searchPlaceholder = 'Tìm kiếm...', children, onReset, hasActiveFilters = false }) {
+/**
+ * Thanh lọc dữ liệu dùng chung hỗ trợ ô tìm kiếm, bộ lọc mở rộng và nút xóa lọc.
+ */
+export function AdminFilterBar({
+  search,
+  onSearchChange,
+  searchPlaceholder = 'Tìm kiếm...',
+  children,
+  onReset,
+  hasActiveFilters = false,
+}) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-wrap items-center gap-gutter-sm">
       {onSearchChange && (
         <div className="relative flex-1 min-w-[220px]">
-          <span className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
+          <span
+            className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          >
             search
           </span>
           <input

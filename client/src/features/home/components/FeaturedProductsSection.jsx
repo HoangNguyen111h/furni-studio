@@ -7,6 +7,11 @@ function toProductImg(p) {
   return resolveMediaUrl(p.primary_image_public_id, p.primary_image_version, { fallback: '/images/cat-sofa.jpg' });
 }
 
+/**
+ * Khối hiển thị tối đa 3 sản phẩm bán chạy nhất trên trang chủ.
+ * @param {object} props
+ * @param {Array<object>} [props.products]
+ */
 export function FeaturedProductsSection({ products = [] }) {
   const items = products.slice(0, 3);
 
@@ -60,7 +65,7 @@ export function FeaturedProductsSection({ products = [] }) {
                 </div>
                 <footer className="px-gutter-lg pb-gutter-lg flex items-center gap-gutter-sm">
                   <Link
-                    to={`/products/${p.id}`}
+                    to={`/products/${p.slug || p.id}`}
                     className="flex-1 text-center py-2.5 px-gutter-md rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-primary-container transition-colors duration-state-change"
                   >
                     Xem chi tiết

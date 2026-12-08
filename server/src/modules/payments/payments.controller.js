@@ -3,6 +3,9 @@ import { logger } from '../../shared/logger.js';
 import { sendCreated, sendSuccess } from '../../shared/response.js';
 import * as service from './payments.service.js';
 
+/**
+ * Khởi tạo liên kết thanh toán VNPay cho đơn hàng trực tuyến của khách hàng.
+ */
 export async function createOrderPayment(req, res, next) {
   try {
     const data = await service.createOrderVnpayPayment({
@@ -17,6 +20,9 @@ export async function createOrderPayment(req, res, next) {
   }
 }
 
+/**
+ * Tra cứu kết quả thanh toán VNPay theo mã tham chiếu giao dịch (`ref`).
+ */
 export async function getVnpayResult(req, res, next) {
   try {
     return sendSuccess(res, await service.getVnpayPaymentResult(req.query.ref, req.user.id));
@@ -25,6 +31,10 @@ export async function getVnpayResult(req, res, next) {
   }
 }
 
+/**
+ * Xử lý redirect callback từ trình duyệt khi khách hàng quay về từ cổng VNPay
+ * và chuyển hướng về trang kết quả phía frontend.
+ */
 export async function handleVnpayReturn(req, res) {
   const [rspCode, message] = await service.processVnpayCallback(req.query, {
     source: 'return',
@@ -38,10 +48,15 @@ export async function handleVnpayReturn(req, res) {
     message,
   });
   const target = new URL(env.payment.clientResultUrl);
-  if (typeof req.query.vnp_TxnRef === 'string') target.searchParams.set('vnp_TxnRef', req.query.vnp_TxnRef);
+  if (typeof req.query.vnp_TxnRef === 'string') {
+    target.searchParams.set('vnp_TxnRef', req.query.vnp_TxnRef);
+  }
   res.redirect(303, target.toString());
 }
 
+/**
+ * Xử lý IPN webhook từ máy chủ VNPay và trả về mã phản hồi chuẩn của VNPay (`RspCode`, `Message`).
+ */
 export async function handleVnpayIpn(req, res) {
   const [RspCode, Message] = await service.processVnpayCallback(req.query, {
     source: 'ipn',
@@ -50,6 +65,9 @@ export async function handleVnpayIpn(req, res) {
   return res.json({ RspCode, Message });
 }
 
+/**
+ * Lấy danh sách giao dịch thanh toán cho quản trị viên (có lọc và phân trang).
+ */
 export async function listAdminPayments(req, res, next) {
   try {
     const { rows, meta } = await service.listAdminPayments(req.query);
@@ -59,7 +77,9 @@ export async function listAdminPayments(req, res, next) {
   }
 }
 
-
+/**
+ * Ghi nhận đã thu tiền mặt (COD) cho đơn hàng đã giao/hoàn thành.
+ */
 export async function collectCodPayment(req, res, next) {
   try {
     return sendSuccess(res, await service.collectCodPayment(req.params.id));
@@ -67,4 +87,3 @@ export async function collectCodPayment(req, res, next) {
     return next(err);
   }
 }
-

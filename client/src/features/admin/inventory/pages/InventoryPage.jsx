@@ -17,9 +17,13 @@ const TABS = [
   { key: 'suppliers', label: 'Nhà cung cấp', icon: 'local_shipping' },
 ];
 
+/**
+ * Trang quản lý kho hàng tổng hợp theo 4 tab: tồn kho, phiếu kho, lịch sử biến động và nhà cung cấp.
+ */
 export function InventoryPage() {
   const notify = useNotification();
   const [tab, setTab] = useState('stock');
+  // Lưu trang hiện tại riêng cho từng tab để không bị mất vị trí khi chuyển qua lại.
   const [pageByTab, setPageByTab] = useState({ stock: 1, docs: 1, movements: 1, suppliers: 1 });
   const page = pageByTab[tab];
   const [lowStock, setLowStock] = useState(false);
@@ -89,8 +93,17 @@ export function InventoryPage() {
         <>
           <div className="bg-surface-container-lowest border border-outline-variant rounded-md px-gutter-md py-3 flex items-center justify-between">
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={lowStock} onChange={(e) => { setPageByTab((previous) => ({ ...previous, stock: 1 })); setLowStock(e.target.checked); }} />
-              <span className="font-label text-label-md">Chỉ hiển thị SKU sắp hết hàng (khả dụng ≤ ngưỡng cảnh báo)</span>
+              <input
+                type="checkbox"
+                checked={lowStock}
+                onChange={(e) => {
+                  setPageByTab((previous) => ({ ...previous, stock: 1 }));
+                  setLowStock(e.target.checked);
+                }}
+              />
+              <span className="font-label text-label-md">
+                Chỉ hiển thị SKU sắp hết hàng (khả dụng ≤ ngưỡng cảnh báo)
+              </span>
             </label>
           </div>
           <InventoryTable inventories={inventories} />
@@ -188,7 +201,12 @@ export function InventoryPage() {
           onUpdate={(id, body) => runAction(() => api.updateSupplier(id, body), 'Đã cập nhật nhà cung cấp')}
         />
       )}
-      <AdminPagination page={page} total={totals[tab] ?? 0} loading={loading} onPageChange={(next) => setPageByTab((previous) => ({ ...previous, [tab]: next }))} />
+      <AdminPagination
+        page={page}
+        total={totals[tab] ?? 0}
+        loading={loading}
+        onPageChange={(next) => setPageByTab((previous) => ({ ...previous, [tab]: next }))}
+      />
     </section>
   );
 }

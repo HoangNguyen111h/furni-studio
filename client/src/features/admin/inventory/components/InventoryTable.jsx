@@ -1,6 +1,9 @@
 import { formatVnd } from '../../../../services/api.js';
 import { EmptyState } from '../../components/AdminUi.jsx';
 
+/**
+ * Bảng hiển thị danh sách tồn kho theo từng SKU, cảnh báo mức khả dụng thấp.
+ */
 export function InventoryTable({ inventories }) {
   if (inventories.length === 0) {
     return (

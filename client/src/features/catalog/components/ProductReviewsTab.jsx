@@ -18,10 +18,12 @@ function Stars({ rating, size = 'text-[16px]' }) {
   );
 }
 
+/** Tab hiển thị tổng quan điểm sao, bộ lọc và danh sách đánh giá kèm ảnh thực tế. */
 export function ProductReviewsTab({ reviews = [], averageRating = null }) {
   const [filter, setFilter] = useState('ALL');
   const [lightboxUrl, setLightboxUrl] = useState(null);
 
+  // Gom thống kê số lượng từng mức sao (1-5) và số đánh giá có đính kèm ảnh.
   const stats = useMemo(() => {
     const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     let withImages = 0;

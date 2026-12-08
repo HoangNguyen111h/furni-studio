@@ -1,3 +1,6 @@
+/**
+ * Đặc tả OpenAPI 3.0.3 phục vụ tài liệu Swagger UI cho toàn bộ API.
+ */
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {

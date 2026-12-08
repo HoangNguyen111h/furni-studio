@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import * as api from '../admin-product.api.js';
 
+/**
+ * Hook gom các thao tác tạo/cập nhật/xóa cho sản phẩm, biến thể, ảnh và thuộc tính
+ * kèm trạng thái `busy` và `error` dùng chung.
+ * @param {(res: any) => Promise<void>|void} [onSuccess] Callback chạy sau khi mỗi mutation thành công.
+ */
 export function useProductMutations(onSuccess) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

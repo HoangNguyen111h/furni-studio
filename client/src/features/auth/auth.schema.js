@@ -12,6 +12,10 @@ function validateStrongPassword(password) {
   return null;
 }
 
+/**
+ * Kiểm tra dữ liệu biểu mẫu đăng nhập.
+ * @param {{ email?: string, password?: string }} values
+ */
 export function validateLoginForm({ email, password }) {
   const fieldErrors = {};
   if (!email?.trim()) fieldErrors.email = 'Vui lòng nhập email';
@@ -22,6 +26,10 @@ export function validateLoginForm({ email, password }) {
   return { fieldErrors, firstError: Object.values(fieldErrors)[0] || null };
 }
 
+/**
+ * Kiểm tra dữ liệu biểu mẫu đăng ký tài khoản (họ tên, email, số điện thoại Việt Nam tùy chọn, mật khẩu mạnh).
+ * @param {{ fullName?: string, email?: string, phone?: string, password?: string }} values
+ */
 export function validateRegisterForm({ fullName, email, phone, password }) {
   const fieldErrors = {};
   if (!fullName?.trim() || fullName.trim().length < 2) {
@@ -31,6 +39,7 @@ export function validateRegisterForm({ fullName, email, phone, password }) {
   else if (!EMAIL_REGEX.test(email.trim())) fieldErrors.email = 'Email không đúng định dạng';
 
   if (phone?.trim()) {
+    // Loại bỏ khoảng trắng, dấu chấm và gạch nối trước khi đối chiếu regex đầu số Việt Nam.
     const normalizedPhone = phone.replace(/[\s.-]/g, '');
     if (!VN_PHONE_REGEX.test(normalizedPhone)) {
       fieldErrors.phone = 'Số điện thoại Việt Nam không hợp lệ (VD: 0901234567 hoặc +84901234567)';
@@ -43,6 +52,10 @@ export function validateRegisterForm({ fullName, email, phone, password }) {
   return { fieldErrors, firstError: Object.values(fieldErrors)[0] || null };
 }
 
+/**
+ * Kiểm tra dữ liệu biểu mẫu quên mật khẩu.
+ * @param {{ email?: string }} values
+ */
 export function validateForgotPasswordForm({ email }) {
   const fieldErrors = {};
   if (!email?.trim()) fieldErrors.email = 'Vui lòng nhập email';
@@ -50,6 +63,10 @@ export function validateForgotPasswordForm({ email }) {
   return { fieldErrors, firstError: Object.values(fieldErrors)[0] || null };
 }
 
+/**
+ * Kiểm tra dữ liệu biểu mẫu đặt lại mật khẩu.
+ * @param {{ token?: string, newPassword?: string }} values
+ */
 export function validateResetPasswordForm({ token, newPassword }) {
   const fieldErrors = {};
   if (!token?.trim() || token.trim().length < 16) {

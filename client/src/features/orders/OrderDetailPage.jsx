@@ -46,6 +46,7 @@ function getStepIndex(status) {
   return -1;
 }
 
+/** Trang chi tiết đơn hàng: hiển thị tiến trình giao hàng, thanh toán, hủy đơn, hoàn tiền, trả hàng và đánh giá sản phẩm. */
 export function OrderDetailPage() {
   const { id } = useParams();
   const { hash } = useLocation();
@@ -88,6 +89,7 @@ export function OrderDetailPage() {
     refresh();
   }, [id]);
 
+  // Khi điều hướng tới #review trên đơn đã hoàn thành và chưa trả hàng, tự động mở form đánh giá sản phẩm đầu tiên chưa đánh giá.
   useEffect(() => {
     if (hash !== '#review' || order?.status !== 'COMPLETED' || order.returns?.some((request) => request.status !== 'REJECTED')) return;
     const reviewed = new Set((order.reviews || []).map((review) => String(review.order_item_id)));
@@ -252,12 +254,14 @@ export function OrderDetailPage() {
   const reviewedSet = new Set((order.reviews || []).map((r) => String(r.order_item_id)));
   const unreviewedItems = (order.items || []).filter((item) => !reviewedSet.has(String(item.id)));
   const latestPayment = order.payments?.[0];
+  // Tính tổng giá trị hàng dự kiến hoàn (có trừ tỷ lệ giảm giá đã phân bổ cho từng dòng).
   const returnGoodsEstimate = (order.items || []).reduce((sum, item) => {
     const quantity = Number(returnQuantities[item.id] || 0);
     return sum + Number(item.unit_price) * quantity - Math.round(Number(item.discount_allocated || 0) * quantity / Number(item.quantity));
   }, 0);
   const customerReason = ['CHANGED_MIND', 'OTHER'].includes(returnReasonCategory);
   const returnFeeEstimate = customerReason ? Math.round(returnGoodsEstimate * customerFeePercent / 100) : 0;
+  // Gom số lượng đã yêu cầu trả từ các phiếu không bị từ chối để giới hạn số lượng còn có thể trả thêm.
   const claimedQuantities = new Map();
   for (const request of order.returns || []) {
     if (request.status === 'REJECTED') continue;
@@ -534,26 +538,53 @@ export function OrderDetailPage() {
         </div>
       </div>
 
-      {refunds.length > 0 && <section id="refunds" className="card space-y-4 scroll-mt-24" aria-label="Hoàn tiền">
-        <h2 className="font-headline text-headline-sm">Hoàn tiền chuyển khoản</h2>
-        {refunds.map((refund) => <div key={refund.id} className="rounded-md border border-outline-variant p-4 space-y-3">
-          <p className="font-medium">Khoản hoàn #{refund.id} · {REFUND_STATUS_LABELS[refund.status] || refund.status}</p>
-          <p className="text-body-sm">Tiền hàng: {formatVnd(refund.gross_amount ?? refund.amount)} · Phí trả hàng: {formatVnd(refund.fee_amount || 0)} · Thực nhận: <strong>{formatVnd(refund.amount)}</strong></p>
-          {refund.bank_account_last4 && <p className="text-body-sm">Chuyển tới: {refund.bank_name} ····{refund.bank_account_last4} · {refund.beneficiary_name}</p>}
-          {refund.status === 'COMPLETED' && <RefundComplaint refund={refund} />}
-          {refund.status === 'PENDING' && <p className="text-body-sm">Vui lòng cung cấp tài khoản để nhận khoản hoàn này.</p>}
-          {['PENDING', 'READY_TO_TRANSFER'].includes(refund.status) &&
-            <button type="button" className="btn btn-outline" onClick={() => setBankModalId(refund.id)}>
-              {refund.bank_account_last4 ? 'Đổi tài khoản nhận tiền' : 'Cung cấp tài khoản nhận tiền'}
-            </button>}
-          {bankModalId === refund.id && <OrderDialog title="Tài khoản nhận tiền hoàn" subtitle={`Khoản hoàn #${refund.id} · ${formatVnd(refund.amount)}`} onClose={() => setBankModalId(null)}>
-            <form className="flex flex-col gap-4" onSubmit={(event) => saveBankDetails(event, refund.id)}>
-              <BankAccountFields value={bankDraft[refund.id] || {}} onChange={(value) => setBankDraft((previous) => ({ ...previous, [refund.id]: value }))} />
-              <button type="submit" className="btn self-end" disabled={busy}>Lưu tài khoản nhận tiền</button>
-            </form>
-          </OrderDialog>}
-        </div>)}
-      </section>}
+      {refunds.length > 0 && (
+        <section id="refunds" className="card space-y-4 scroll-mt-24" aria-label="Hoàn tiền">
+          <h2 className="font-headline text-headline-sm">Hoàn tiền chuyển khoản</h2>
+          {refunds.map((refund) => (
+            <div key={refund.id} className="rounded-md border border-outline-variant p-4 space-y-3">
+              <p className="font-medium">
+                Khoản hoàn #{refund.id} · {REFUND_STATUS_LABELS[refund.status] || refund.status}
+              </p>
+              <p className="text-body-sm">
+                Tiền hàng: {formatVnd(refund.gross_amount ?? refund.amount)} · Phí trả hàng: {formatVnd(refund.fee_amount || 0)} · Thực nhận:{' '}
+                <strong>{formatVnd(refund.amount)}</strong>
+              </p>
+              {refund.bank_account_last4 && (
+                <p className="text-body-sm">
+                  Chuyển tới: {refund.bank_name} ····{refund.bank_account_last4} · {refund.beneficiary_name}
+                </p>
+              )}
+              {refund.status === 'COMPLETED' && <RefundComplaint refund={refund} />}
+              {refund.status === 'PENDING' && (
+                <p className="text-body-sm">Vui lòng cung cấp tài khoản để nhận khoản hoàn này.</p>
+              )}
+              {['PENDING', 'READY_TO_TRANSFER'].includes(refund.status) && (
+                <button type="button" className="btn btn-outline" onClick={() => setBankModalId(refund.id)}>
+                  {refund.bank_account_last4 ? 'Đổi tài khoản nhận tiền' : 'Cung cấp tài khoản nhận tiền'}
+                </button>
+              )}
+              {bankModalId === refund.id && (
+                <OrderDialog
+                  title="Tài khoản nhận tiền hoàn"
+                  subtitle={`Khoản hoàn #${refund.id} · ${formatVnd(refund.amount)}`}
+                  onClose={() => setBankModalId(null)}
+                >
+                  <form className="flex flex-col gap-4" onSubmit={(event) => saveBankDetails(event, refund.id)}>
+                    <BankAccountFields
+                      value={bankDraft[refund.id] || {}}
+                      onChange={(value) => setBankDraft((previous) => ({ ...previous, [refund.id]: value }))}
+                    />
+                    <button type="submit" className="btn self-end" disabled={busy}>
+                      Lưu tài khoản nhận tiền
+                    </button>
+                  </form>
+                </OrderDialog>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Existing Return Requests */}
       {order.returns?.length > 0 && (
@@ -587,12 +618,26 @@ export function OrderDetailPage() {
       {/* Request Return Form */}
       {['DELIVERED', 'COMPLETED'].includes(order.status) && canReturn && (
         <div className="card flex flex-wrap items-center justify-between gap-4">
-          <div><h2 className="m-0 font-title text-title-md">Cần trả hàng hoặc hoàn tiền?</h2>
-            <p className="mb-0 mt-1 text-body-sm text-on-surface-variant">Chọn sản phẩm, gửi ảnh tình trạng hàng và cung cấp tài khoản để nhận tiền hoàn.</p></div>
-          <button type="button" className="btn" onClick={() => setReturnOpen(true)}>Tạo yêu cầu trả hàng</button>
+          <div>
+            <h2 className="m-0 font-title text-title-md">Cần trả hàng hoặc hoàn tiền?</h2>
+            <p className="mb-0 mt-1 text-body-sm text-on-surface-variant">
+              Chọn sản phẩm, gửi ảnh tình trạng hàng và cung cấp tài khoản để nhận tiền hoàn.
+            </p>
+          </div>
+          <button type="button" className="btn" onClick={() => setReturnOpen(true)}>
+            Tạo yêu cầu trả hàng
+          </button>
         </div>
       )}
-      {returnOpen && <OrderDialog title="Yêu cầu trả hàng & hoàn tiền" subtitle={`Đơn hàng ${order.code} · Chọn sản phẩm và số lượng cần trả`} wide onClose={() => { if (!busy) setReturnOpen(false); }}>
+      {returnOpen && (
+        <OrderDialog
+          title="Yêu cầu trả hàng & hoàn tiền"
+          subtitle={`Đơn hàng ${order.code} · Chọn sản phẩm và số lượng cần trả`}
+          wide
+          onClose={() => {
+            if (!busy) setReturnOpen(false);
+          }}
+        >
         <form className="flex flex-col gap-gutter-md" onSubmit={requestReturn}>
           <div className="border-b border-outline-variant pb-3">
             <h2 className="font-headline text-headline-sm m-0">Yêu cầu trả hàng / hoàn tiền</h2>
@@ -631,8 +676,21 @@ export function OrderDetailPage() {
               {RETURN_REASONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
-          <p className="rounded-lg bg-surface-container-low p-3 text-body-sm text-on-surface-variant">Tạm tính theo số lượng đã chọn: {formatVnd(returnGoodsEstimate)} − phí {formatVnd(returnFeeEstimate)} = <strong className="text-primary">{formatVnd(returnGoodsEstimate - returnFeeEstimate)}</strong> hoàn lại. Số tiền chính thức được xác nhận sau khi kiểm tra hàng.</p>
-          {customerReason && <label className="flex items-center gap-2 text-body-sm"><input type="checkbox" required checked={feeAccepted} onChange={(e) => setFeeAccepted(e.target.checked)} />Tôi đã xem mức phí {customerFeePercent}% nếu yêu cầu được xác định là đổi ý hoặc do nhu cầu cá nhân. Nếu lỗi thuộc cửa hàng, phí này sẽ không áp dụng.</label>}
+          <p className="rounded-lg bg-surface-container-low p-3 text-body-sm text-on-surface-variant">
+            Tạm tính theo số lượng đã chọn: {formatVnd(returnGoodsEstimate)} − phí {formatVnd(returnFeeEstimate)} ={' '}
+            <strong className="text-primary">{formatVnd(returnGoodsEstimate - returnFeeEstimate)}</strong> hoàn lại. Số tiền chính thức được xác nhận sau khi kiểm tra hàng.
+          </p>
+          {customerReason && (
+            <label className="flex items-center gap-2 text-body-sm">
+              <input
+                type="checkbox"
+                required
+                checked={feeAccepted}
+                onChange={(e) => setFeeAccepted(e.target.checked)}
+              />
+              Tôi đã xem mức phí {customerFeePercent}% nếu yêu cầu được xác định là đổi ý hoặc do nhu cầu cá nhân. Nếu lỗi thuộc cửa hàng, phí này sẽ không áp dụng.
+            </label>
+          )}
           <label className="flex flex-col gap-1.5 font-label text-label-md text-on-surface">
             <span>Chi tiết tình trạng {returnReasonCategory === 'OTHER' ? '(bắt buộc, ít nhất 10 ký tự)' : '(nếu cần bổ sung)'}</span>
             <textarea
@@ -657,10 +715,16 @@ export function OrderDetailPage() {
             </button>
           </div>
         </form>
-      </OrderDialog>}
+      </OrderDialog>
+      )}
 
       {/* Review Form & Submitted Reviews */}
-      {hasActiveReturn && order.status === 'COMPLETED' && <div className="card text-body-sm text-on-surface-variant">Đơn hàng có yêu cầu trả hàng. Đánh giá đã đăng vẫn hiển thị trên sản phẩm; bạn có thể <Link to="/returns" className="text-primary underline">theo dõi trả hàng và hoàn tiền</Link>.</div>}
+      {hasActiveReturn && order.status === 'COMPLETED' && (
+        <div className="card text-body-sm text-on-surface-variant">
+          Đơn hàng có yêu cầu trả hàng. Đánh giá đã đăng vẫn hiển thị trên sản phẩm; bạn có thể{' '}
+          <Link to="/returns" className="text-primary underline">theo dõi trả hàng và hoàn tiền</Link>.
+        </div>
+      )}
       {order.status === 'COMPLETED' && !hasActiveReturn && (
         <div id="review" className="card flex flex-col gap-gutter-md">
           <div className="border-b border-outline-variant pb-3 flex flex-wrap items-center justify-between gap-2">
@@ -705,13 +769,31 @@ export function OrderDetailPage() {
             <p className="muted m-0">Bạn đã đánh giá tất cả sản phẩm trong đơn hàng này. Cảm ơn phản hồi của bạn!</p>
           ) : (
             <div className="flex flex-col gap-3">
-              {unreviewedItems.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant p-3">
-                <div className="flex items-center gap-3"><img src={getProductImageUrl(item.image_public_id, item.image_version)} alt="" className="h-12 w-12 rounded-lg object-cover" /><span className="font-medium">{item.name_snapshot}</span></div>
-                <button type="button" className="btn btn-outline" onClick={() => setReviewItemId(String(item.id))}>Viết đánh giá</button>
-              </div>)}
+              {unreviewedItems.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant p-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={getProductImageUrl(item.image_public_id, item.image_version)}
+                      alt=""
+                      className="h-12 w-12 rounded-lg object-cover"
+                    />
+                    <span className="font-medium">{item.name_snapshot}</span>
+                  </div>
+                  <button type="button" className="btn btn-outline" onClick={() => setReviewItemId(String(item.id))}>
+                    Viết đánh giá
+                  </button>
+                </div>
+              ))}
             </div>
           )}
-          {reviewItemId && <OrderDialog title="Đánh giá sản phẩm" subtitle="Chia sẻ trải nghiệm và hình ảnh thực tế của bạn" onClose={() => { if (!busy) setReviewItemId(null); }}>
+          {reviewItemId && (
+            <OrderDialog
+              title="Đánh giá sản phẩm"
+              subtitle="Chia sẻ trải nghiệm và hình ảnh thực tế của bạn"
+              onClose={() => {
+                if (!busy) setReviewItemId(null);
+              }}
+            >
             <div className="flex flex-col gap-gutter-md">
               {unreviewedItems.filter((item) => String(item.id) === reviewItemId).map((item) => {
                 const draft = reviewDrafts[item.id] || { rating: 5, content: '' };
@@ -801,7 +883,8 @@ export function OrderDetailPage() {
                 );
               })}
             </div>
-          </OrderDialog>}
+          </OrderDialog>
+          )}
         </div>
       )}
 

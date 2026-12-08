@@ -7,6 +7,9 @@ import { AuthInput, AuthShell } from '../components/AuthShell.jsx';
 import { useAuthForm } from '../hooks/useAuthForm.js';
 import { INTERNAL_ROLES } from '../../admin/adminAccess.js';
 
+/**
+ * Trang đăng nhập tài khoản khách hàng hoặc nhân sự nội bộ.
+ */
 export function LoginPage() {
   const { login } = useAuth();
   const notify = useNotification();
@@ -34,9 +37,11 @@ export function LoginPage() {
     try {
       const user = await login(values.email.trim(), values.password);
       notify.success(`Xin chào ${user.fullName || user.email}`);
+      // Chỉ cho phép chuyển hướng về trang sản phẩm hoặc checkout để tránh open-redirect qua state.
       const returnTo = location.state?.returnTo;
       const isSafeCheckout = returnTo === '/checkout' || returnTo === '/checkout?mode=buy_now';
-      const safeReturn = typeof returnTo === 'string' && (returnTo.startsWith('/products/') || isSafeCheckout) ? returnTo : '/';
+      const safeReturn =
+        typeof returnTo === 'string' && (returnTo.startsWith('/products/') || isSafeCheckout) ? returnTo : '/';
       navigate(
         INTERNAL_ROLES.includes(user.role) ? '/admin' : safeReturn,
         location.state?.buyNowItem ? { state: { buyNowItem: location.state.buyNowItem } } : undefined

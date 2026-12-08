@@ -6,6 +6,9 @@ import { validateRegisterForm } from '../auth.schema.js';
 import { AuthInput, AuthShell } from '../components/AuthShell.jsx';
 import { useAuthForm } from '../hooks/useAuthForm.js';
 
+/**
+ * Trang đăng ký tài khoản thành viên mới.
+ */
 export function RegisterPage() {
   const { register } = useAuth();
   const notify = useNotification();

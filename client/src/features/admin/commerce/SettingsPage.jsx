@@ -24,6 +24,12 @@ const DEFAULT_STORES = [
   },
 ];
 
+/**
+ * Giải mã giá trị cấu hình dạng JSON chuỗi hoặc trả về giá trị gốc/fallback.
+ * @param {*} raw Giá trị thô từ API cấu hình.
+ * @param {*} fallback Giá trị mặc định khi thiếu dữ liệu.
+ * @returns {*}
+ */
 function parseSettingVal(raw, fallback) {
   if (raw === null || raw === undefined) return fallback;
   if (typeof raw === 'object') return raw;
@@ -34,6 +40,10 @@ function parseSettingVal(raw, fallback) {
   }
 }
 
+/**
+ * Trang cấu hình hệ thống cho quản trị viên: quản lý cơ sở cửa hàng,
+ * phí vận chuyển theo khoảng cách, phí trả hàng và nhật ký thay đổi.
+ */
 export function SettingsPage() {
   const notify = useNotification();
   const [fees, setFees] = useState({
@@ -93,9 +103,18 @@ export function SettingsPage() {
     try {
       const endpoint = type === 'audit' ? 'audit-logs' : 'settings/return-fee/history';
       const res = await apiRequest(`/admin/${endpoint}?page=${page}`);
-      if (type === 'audit') { setAuditPage(page); setLogs(res.data || []); setAuditTotal(res.meta?.total ?? 0); }
-      else { setFeePage(page); setReturnFeeHistory(res.data || []); setFeeTotal(res.meta?.total ?? 0); }
-    } catch (err) { setError(err.message); }
+      if (type === 'audit') {
+        setAuditPage(page);
+        setLogs(res.data || []);
+        setAuditTotal(res.meta?.total ?? 0);
+      } else {
+        setFeePage(page);
+        setReturnFeeHistory(res.data || []);
+        setFeeTotal(res.meta?.total ?? 0);
+      }
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function saveSetting(key, value, successText) {
@@ -114,10 +133,13 @@ export function SettingsPage() {
   }
 
   const returnFeeValue = Number(fees.return_customer_fee_percent);
-  const returnFeeValid = String(fees.return_customer_fee_percent).trim() !== ''
-    && Number.isFinite(returnFeeValue)
-    && returnFeeValue >= 0 && returnFeeValue <= 100
-    && Math.abs(returnFeeValue * 100 - Math.round(returnFeeValue * 100)) < 1e-6;
+  // Chỉ cho phép tối đa 2 chữ số thập phân và nằm trong khoảng 0-100%.
+  const returnFeeValid =
+    String(fees.return_customer_fee_percent).trim() !== '' &&
+    Number.isFinite(returnFeeValue) &&
+    returnFeeValue >= 0 &&
+    returnFeeValue <= 100 &&
+    Math.abs(returnFeeValue * 100 - Math.round(returnFeeValue * 100)) < 1e-6;
 
   async function handleGeocodeNewStore() {
     if (!newStore.address.trim()) {
@@ -305,8 +327,26 @@ export function SettingsPage() {
         <h2 className="font-headline text-headline-sm">Phí trả hàng do phía khách</h2>
         <p className="text-body-sm text-on-surface-variant">Tính trên giá trị hàng được chấp nhận trả sau giảm giá. Lỗi từ phía cửa hàng không tính phí. Mức mặc định là 5%.</p>
         <div className="flex items-end gap-3">
-          <label className="text-body-sm">Tỷ lệ (%)<input className="input block mt-1" type="number" min="0" max="100" step="0.01" value={fees.return_customer_fee_percent} onChange={(e) => setFees({ ...fees, return_customer_fee_percent: e.target.value })} /></label>
-          <button type="button" className="btn" disabled={busy || !returnFeeValid} onClick={() => saveSetting('return_customer_fee_percent', returnFeeValue, 'Đã lưu phí trả hàng.')}>Lưu phí</button>
+          <label className="text-body-sm">
+            Tỷ lệ (%)
+            <input
+              className="input block mt-1"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value={fees.return_customer_fee_percent}
+              onChange={(e) => setFees({ ...fees, return_customer_fee_percent: e.target.value })}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy || !returnFeeValid}
+            onClick={() => saveSetting('return_customer_fee_percent', returnFeeValue, 'Đã lưu phí trả hàng.')}
+          >
+            Lưu phí
+          </button>
         </div>
         <p className="text-body-sm text-on-surface-variant m-0">Mức phí được chốt khi tiếp nhận yêu cầu trả hàng; thay đổi mới chỉ áp dụng cho các yêu cầu tạo sau đó.</p>
         <div className="border-t border-outline-variant pt-4">
@@ -316,7 +356,14 @@ export function SettingsPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="table">
-                <thead><tr><th>Thời gian</th><th>Người cập nhật</th><th>Mức trước</th><th>Mức sau</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Thời gian</th>
+                    <th>Người cập nhật</th>
+                    <th>Mức trước</th>
+                    <th>Mức sau</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {returnFeeHistory.map((entry) => {
                     const detail = parseSettingVal(entry.metadata_redacted, {});

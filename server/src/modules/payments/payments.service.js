@@ -8,6 +8,10 @@ import { reserveOrderItemStock } from '../orders/orders.service.js';
 import * as repo from './payments.repository.js';
 import { createPaymentUrl, verifySignature } from './vnpay.js';
 
+/**
+ * Tạo (hoặc tái sử dụng) giao dịch VNPay ở trạng thái PENDING cho đơn hàng trực tuyến
+ * và sinh URL chuyển hướng sang cổng thanh toán VNPay.
+ */
 export async function createOrderVnpayPayment({ orderId, userId, ip, requestId }) {
   if (!env.payment.tmnCode || !env.payment.hashSecret || !env.payment.returnUrl) {
     throw Errors.internal('VNPay sandbox is not configured');
@@ -16,9 +20,14 @@ export async function createOrderVnpayPayment({ orderId, userId, ip, requestId }
   const payment = await withTransaction(async (conn) => {
     const order = await repo.lockUserOrderById(conn, orderId, userId);
     if (!order) throw Errors.notFound('Order not found');
-    if (order.payment_method !== 'ONLINE' || order.status !== 'PENDING_PAYMENT' || new Date(order.expires_at) <= new Date()) {
+    if (
+      order.payment_method !== 'ONLINE' ||
+      order.status !== 'PENDING_PAYMENT' ||
+      new Date(order.expires_at) <= new Date()
+    ) {
       throw Errors.conflict('Order is not awaiting online payment');
     }
+    // Tái sử dụng giao dịch PENDING hiện có nếu khách bấm thanh toán lại để tránh tạo nhiều bản ghi thừa
     const existing = await repo.findPendingVnpayPayment(conn, order.id);
     if (existing) return { ...existing, expires_at: order.expires_at };
 
@@ -56,12 +65,20 @@ export async function createOrderVnpayPayment({ orderId, userId, ip, requestId }
   };
 }
 
+/**
+ * Lấy kết quả thanh toán VNPay theo `merchantRef` cho khách hàng.
+ */
 export async function getVnpayPaymentResult(merchantRef, userId) {
   const row = await repo.findUserVnpayResultByRef(merchantRef || '', userId);
   if (!row) throw Errors.notFound('Payment not found');
   return row;
 }
 
+/**
+ * Xử lý callback VNPay (dùng chung cho cả Return URL và IPN webhook):
+ * xác thực chữ ký HMAC, kiểm tra số tiền (nhân 100 theo chuẩn VNPay),
+ * giữ chỗ tồn kho khi thành công hoặc hủy đơn/tạo hoàn tiền nếu hết hàng/thanh toán trễ.
+ */
 export async function processVnpayCallback(fields, { source = 'ipn', requestId = '' } = {}) {
   if (
     Object.values(fields).some((value) => typeof value !== 'string') ||
@@ -88,6 +105,7 @@ export async function processVnpayCallback(fields, { source = 'ipn', requestId =
       const order = await repo.lockOrderById(conn, refRow.order_id);
       if (!order) return ['01', 'Order not found'];
       const payment = await repo.lockPaymentById(conn, refRow.id);
+      // VNPay gửi vnp_Amount theo đơn vị đồng * 100
       if (BigInt(fields.vnp_Amount) !== BigInt(payment.amount) * 100n || payment.currency !== 'VND') {
         return ['04', 'Invalid amount'];
       }
@@ -138,7 +156,12 @@ export async function processVnpayCallback(fields, { source = 'ipn', requestId =
             items.map((item) => item.variant_id)
           );
         } else {
-          await repo.cancelPendingOrderFromPayment(conn, payment.order_id, 'Insufficient stock on VNPay confirmation');
+          // Trường hợp hết hàng ngay tại thời điểm callback về: hủy đơn và tạo hoàn tiền cho khách
+          await repo.cancelPendingOrderFromPayment(
+            conn,
+            payment.order_id,
+            'Insufficient stock on VNPay confirmation'
+          );
           await repo.insertPendingRefund(conn, {
             paymentId: payment.id,
             amount: payment.amount,
@@ -148,8 +171,13 @@ export async function processVnpayCallback(fields, { source = 'ipn', requestId =
       }
 
       if (!successful && order.status === 'PENDING_PAYMENT') {
-        await repo.cancelPendingOrderFromPayment(conn, payment.order_id, 'VNPay payment failed or cancelled');
+        await repo.cancelPendingOrderFromPayment(
+          conn,
+          payment.order_id,
+          'VNPay payment failed or cancelled'
+        );
       }
+      // Nếu tiền về sau khi đơn đã hết hạn hoặc bị hủy trước đó thì tạo khoản hoàn tiền để đối soát
       if (successful && !canConfirm) {
         await repo.insertPendingRefund(conn, {
           paymentId: payment.id,
@@ -180,16 +208,27 @@ export async function processVnpayCallback(fields, { source = 'ipn', requestId =
   }
 }
 
+/**
+ * Lấy danh sách giao dịch thanh toán cho quản trị viên theo bộ lọc và phân trang.
+ */
 export async function listAdminPayments(query) {
   const { page, limit, offset } = parsePagination(query);
   const q = typeof query.q === 'string' && query.q.trim() ? query.q.trim() : null;
-  const status = typeof query.status === 'string' && ['PENDING', 'PAID', 'FAILED'].includes(query.status) ? query.status : null;
-  const provider = typeof query.provider === 'string' && ['vnpay', 'cod'].includes(query.provider.toLowerCase()) ? query.provider.toLowerCase() : null;
+  const status =
+    typeof query.status === 'string' && ['PENDING', 'PAID', 'FAILED'].includes(query.status)
+      ? query.status
+      : null;
+  const provider =
+    typeof query.provider === 'string' && ['vnpay', 'cod'].includes(query.provider.toLowerCase())
+      ? query.provider.toLowerCase()
+      : null;
   const { rows, total } = await repo.findAdminPayments({ limit, offset, q, status, provider });
   return { rows, meta: { page, limit, total } };
 }
 
-
+/**
+ * Xác nhận đã thu tiền COD cho đơn hàng đã giao/hoàn thành (idempotent).
+ */
 export async function collectCodPayment(orderId) {
   return withTransaction(async (conn) => {
     const order = await repo.lockOrderById(conn, orderId);
@@ -208,4 +247,3 @@ export async function collectCodPayment(orderId) {
     return { id, alreadyCollected: false };
   });
 }
-

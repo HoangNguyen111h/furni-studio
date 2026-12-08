@@ -31,10 +31,20 @@ const ACTION_BUTTON_LABEL = {
   RECEIVED: 'Xem / Hoàn tất',
 };
 
-const FieldError = ({ message }) => (
-  message ? <p className="m-0 mt-1 text-body-sm text-error" role="alert">{message}</p> : null
-);
+/**
+ * Hiển thị thông báo lỗi inline ngay dưới trường nhập liệu.
+ */
+const FieldError = ({ message }) =>
+  message ? (
+    <p className="m-0 mt-1 text-body-sm text-error" role="alert">
+      {message}
+    </p>
+  ) : null;
 
+/**
+ * Trang xử lý yêu cầu trả hàng và chuyển khoản hoàn tiền theo quy trình từng bước:
+ * duyệt hồ sơ -> điều phối lấy hàng -> kiểm nhận nhập kho -> chuyển khoản hoàn tiền.
+ */
 export function AdminReturnsPage() {
   const { user } = useAuth();
   const canReviewReturns = canAccess(user, ['returns.manage', 'returns.review']);
@@ -90,7 +100,10 @@ export function AdminReturnsPage() {
         setRefunds(refResult.value.data || []);
         setRefundTotal(refResult.value.meta?.total ?? 0);
       }
-      if (refResult.status === 'rejected' && refResult.reason.status === 403) setCanManageRefunds(false);
+      // Nếu tài khoản không có quyền xem hoàn tiền thì ẩn bảng chuyển khoản thay vì báo lỗi.
+      if (refResult.status === 'rejected' && refResult.reason.status === 403) {
+        setCanManageRefunds(false);
+      }
       const failures = [retResult, refResult].filter(
         (result) => result.status === 'rejected' && !(result === refResult && result.reason.status === 403)
       );
@@ -189,6 +202,7 @@ export function AdminReturnsPage() {
       }
       await api.updateAdminReturn(caseDetail.id, body);
       window.dispatchEvent(new Event('admin:work-queue-updated'));
+      // Nếu kiểm nhận xong và phát sinh khoản hoàn sẵn sàng chuyển, mở ngay modal chuyển khoản.
       if (status === 'RECEIVED' && canManageRefunds) {
         const updated = (await api.fetchAdminReturnDetail(caseDetail.id)).data;
         if (updated.refund?.status === 'READY_TO_TRANSFER') {

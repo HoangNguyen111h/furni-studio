@@ -4,11 +4,19 @@ import { apiRequest, formatVnd } from '../../../services/api.js';
 import { AdminFilterBar, AdminPageHeader, EmptyState, StatCard } from '../components/AdminUi.jsx';
 import { AdminPagination } from '../components/AdminPagination.jsx';
 
+/**
+ * Chuyển đối tượng Date sang chuỗi phù hợp cho input `datetime-local`.
+ * @param {Date} date Thời điểm cần định dạng.
+ * @returns {string}
+ */
 function toLocalInputValue(date) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/**
+ * Khởi tạo giá trị mặc định cho biểu mẫu tạo voucher (hiệu lực 30 ngày từ hiện tại).
+ */
 function buildInitialForm() {
   const now = new Date();
   const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -26,6 +34,10 @@ function buildInitialForm() {
   };
 }
 
+/**
+ * Trang quản lý mã giảm giá (Voucher): tìm kiếm, lọc trạng thái,
+ * tạo mới và bật/tắt hiệu lực voucher.
+ */
 export function VoucherPage() {
   const notify = useNotification();
   const [coupons, setCoupons] = useState([]);
@@ -41,7 +53,11 @@ export function VoucherPage() {
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => { setPage(1); setQ(searchInput.trim()); }, 300);
+    // Trì hoãn cập nhật từ khóa tìm kiếm để giảm số lần gọi API khi đang gõ.
+    const timer = setTimeout(() => {
+      setPage(1);
+      setQ(searchInput.trim());
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
@@ -152,13 +168,21 @@ export function VoucherPage() {
         onSearchChange={setSearchInput}
         searchPlaceholder="Tìm theo mã voucher..."
         hasActiveFilters={Boolean(searchInput || statusFilter)}
-        onReset={() => { setSearchInput(''); setQ(''); setStatusFilter(''); setPage(1); }}
+        onReset={() => {
+          setSearchInput('');
+          setQ('');
+          setStatusFilter('');
+          setPage(1);
+        }}
       >
         <select
           className="input"
           aria-label="Lọc theo trạng thái voucher"
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả trạng thái</option>
           <option value="ACTIVE">Đang kích hoạt</option>

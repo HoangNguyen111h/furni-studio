@@ -1,3 +1,4 @@
+/** Bộ chọn phiên bản (màu sắc và chất liệu) của sản phẩm, làm mờ các biến thể hết hàng. */
 export function VariantSelector({ variants = [], selectedId, onSelect }) {
   if (variants.length === 0) return null;
 

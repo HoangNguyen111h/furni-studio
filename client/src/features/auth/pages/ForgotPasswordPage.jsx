@@ -6,6 +6,9 @@ import { validateForgotPasswordForm } from '../auth.schema.js';
 import { AuthInput, AuthShell } from '../components/AuthShell.jsx';
 import { useAuthForm } from '../hooks/useAuthForm.js';
 
+/**
+ * Trang yêu cầu gửi mã đặt lại mật khẩu qua email.
+ */
 export function ForgotPasswordPage() {
   const notify = useNotification();
   const { values, fieldErrors, handleChange, handleBlur, validateAll } = useAuthForm(

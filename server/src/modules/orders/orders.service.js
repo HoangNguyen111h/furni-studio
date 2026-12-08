@@ -11,6 +11,7 @@ import { saveWithImages } from '../media/attachments.service.js';
 import { insertAttachment } from '../media/attachments.repository.js';
 import { encryptBankDetails } from '../payments/manualRefunds.service.js';
 
+// Bảng ánh xạ mã lý do trả hàng sang nhãn tiếng Việt hiển thị cho khách/nhân viên
 const RETURN_REASON_LABELS = {
   DAMAGED: 'Hàng hư hại khi nhận',
   DEFECTIVE: 'Sản phẩm bị lỗi hoặc hỏng',
@@ -18,8 +19,13 @@ const RETURN_REASON_LABELS = {
   CHANGED_MIND: 'Đổi ý, không còn nhu cầu mua',
   OTHER: 'Lý do khác',
 };
+
+/**
+ * Chỉ tính phí thu hồi/trả hàng khi nguyên nhân xuất phát từ phía khách hàng.
+ */
 export const returnFeeApplies = (category) => ['CHANGED_MIND', 'OTHER'].includes(category);
 
+// Máy trạng thái (state machine) hợp lệ của đơn hàng
 export const transitions = Object.freeze({
   PENDING_PAYMENT: ['CANCELLED'],
   PENDING_CONFIRMATION: ['CONFIRMED', 'CANCELLED'],
@@ -30,6 +36,7 @@ export const transitions = Object.freeze({
   DELIVERED: ['COMPLETED'],
 });
 
+// Máy trạng thái hợp lệ của yêu cầu hoàn/trả hàng
 const RETURN_TRANSITIONS = {
   REQUESTED: ['APPROVED', 'REJECTED'],
   APPROVED: ['PICKUP_REQUESTED'],
@@ -39,27 +46,50 @@ const RETURN_TRANSITIONS = {
   RECEIVED: ['RESOLVED'],
 };
 
+/**
+ * Kiểm tra xem yêu cầu trả hàng có thể chuyển từ trạng thái `from` sang `to` hay không.
+ */
 export function canTransitionReturn(from, to) {
   return (RETURN_TRANSITIONS[from] || []).includes(to);
 }
 
+/**
+ * Kiểm tra quyền thao tác theo từng nhóm bước xử lý hoàn/trả hàng
+ * (duyệt yêu cầu, điều phối lấy hàng, hoặc xác nhận nhập kho).
+ */
 export function canManageReturnStatus(user, status) {
-  if (user.role === 'ADMIN' || user.permissions.includes('returns.manage')) return true;
-  const permission = ['APPROVED', 'REJECTED'].includes(status) ? 'returns.review'
-    : ['PICKUP_REQUESTED', 'PICKUP_FAILED', 'PICKED_UP'].includes(status) ? 'returns.pickup'
-      : 'returns.receive';
+  if (user.role === 'ADMIN' || user.permissions.includes('returns.manage')) {
+    return true;
+  }
+
+  let permission = 'returns.receive';
+  if (['APPROVED', 'REJECTED'].includes(status)) {
+    permission = 'returns.review';
+  } else if (['PICKUP_REQUESTED', 'PICKUP_FAILED', 'PICKED_UP'].includes(status)) {
+    permission = 'returns.pickup';
+  }
+
   return user.permissions.includes(permission);
 }
 
+/**
+ * Chặn chuyển trạng thái đơn hàng trái quy trình.
+ */
 export function assertTransition(from, to) {
   if (!transitions[from]?.includes(to)) {
     throw Errors.conflict(`Cannot transition order from ${from} to ${to}`);
   }
 }
 
+/**
+ * Giữ chỗ (reserve) tồn kho cho từng sản phẩm khi tạo đơn và ghi nhật ký biến động kho.
+ */
 export async function reserveOrderItemStock(conn, { orderId, orderItemId, variantId, quantity, actorId }) {
   const ok = await repo.reserveInventoryForOrderItem(conn, { variantId, quantity });
-  if (!ok) return false;
+  if (!ok) {
+    return false;
+  }
+
   const inv = await repo.findInventorySnapshot(conn, variantId);
   await repo.insertInventoryMovement(conn, {
     variantId,
@@ -73,9 +103,15 @@ export async function reserveOrderItemStock(conn, { orderId, orderItemId, varian
     unitCost: 0,
     eventKey: `order:${orderId}:reserve:${orderItemId}`,
   });
+
   return true;
 }
 
+/**
+ * Thực hiện chuyển trạng thái đơn hàng kèm đồng bộ tồn kho:
+ * - Xuất kho (trừ on_hand và reserved) khi chuyển từ PREPARING -> SHIPPING.
+ * - Hoàn kho từ DELIVERY_FAILED -> CANCELLED chỉ cho phép khi đã xác nhận nhận lại hàng vật lý.
+ */
 export async function changeOrderStatus(conn, order, toStatus, actorId, reason, { receivedBack = false } = {}) {
   assertTransition(order.status, toStatus);
   if (toStatus === 'CANCELLED' && order.status === 'DELIVERY_FAILED' && !receivedBack) {
@@ -179,6 +215,9 @@ export async function changeOrderStatus(conn, order, toStatus, actorId, reason, 
   }
 }
 
+/**
+ * Tạo nội dung thông báo tiếng Việt gửi cho khách hàng tương ứng với từng trạng thái đơn hàng.
+ */
 function buildOrderStatusNotification(status, orderCode, reason) {
   const code = orderCode || '';
   switch (status) {
@@ -235,6 +274,10 @@ function buildOrderStatusNotification(status, orderCode, reason) {
   }
 }
 
+/**
+ * Phân bổ tổng tiền giảm giá theo tỷ lệ giá trị từng dòng sản phẩm.
+ * Phần dư làm tròn được dồn vào dòng cuối cùng để tổng phân bổ khớp chính xác với `discountTotal`.
+ */
 export function allocateLineDiscounts(items, subtotal, discountTotal) {
   let allocated = 0;
   return items.map((item, index) => {
@@ -248,6 +291,11 @@ export function allocateLineDiscounts(items, subtotal, discountTotal) {
   });
 }
 
+/**
+ * Tạo đơn hàng mới cho khách hàng trong transaction:
+ * kiểm tra idempotency, khóa tồn kho theo thứ tự variantId tăng dần (tránh deadlock),
+ * tính phí vận chuyển/giảm giá và giữ chỗ tồn kho ngay nếu thanh toán COD.
+ */
 export async function createCustomerOrder({ userId, body, idempotencyKey }) {
   const isOnline = body.paymentMethod === 'ONLINE';
   if (isOnline && (!env.payment.tmnCode || !env.payment.hashSecret || !env.payment.returnUrl)) {
@@ -276,6 +324,7 @@ export async function createCustomerOrder({ userId, body, idempotencyKey }) {
       const address = await repo.findUserAddressById(conn, body.addressId, userId);
       if (!address) throw Errors.notFound('Shipping address not found');
 
+      // Sắp xếp variantId tăng dần để khóa hàng theo thứ tự cố định, tránh deadlock khi nhiều đơn đặt cùng lúc
       const sortedItems = [...body.items].sort((a, b) => Number(a.variantId) - Number(b.variantId));
       let subtotal = 0;
       const hydratedItems = [];
@@ -382,6 +431,7 @@ export async function createCustomerOrder({ userId, body, idempotencyKey }) {
       return { id: orderId, code: orderCode, status: initialStatus, total: String(total) };
     });
   } catch (err) {
+    // Xử lý race condition khi hai request cùng Idempotency-Key chạy song song và cùng vượt qua bước kiểm tra ban đầu
     if (err.code === 'ER_DUP_ENTRY') {
       const existing = await repo.findOrderByIdempotency(getPool(), userId, key);
       if (existing) {
@@ -401,6 +451,9 @@ export async function createCustomerOrder({ userId, body, idempotencyKey }) {
   }
 }
 
+/**
+ * Lấy danh sách đơn hàng của khách hàng theo trang và trạng thái tùy chọn.
+ */
 export async function listCustomerOrders(userId, query) {
   const { page, limit, offset } = parsePagination(query);
   const status = typeof query.status === 'string' && query.status.trim() ? query.status.trim() : null;
@@ -408,15 +461,23 @@ export async function listCustomerOrders(userId, query) {
   return { rows, meta: { page, limit, total } };
 }
 
+/** Lấy số lượng đơn hàng theo từng tab của khách hàng. */
 export const listCustomerOrderTabCounts = (userId) => repo.findCustomerOrderTabCounts(userId);
+/** Đánh dấu đã xem cho một tab đơn hàng của khách hàng. */
 export const markCustomerOrderTabSeen = (userId, tab) => repo.markCustomerOrderTabSeen(userId, tab);
 
+/**
+ * Lấy chi tiết đơn hàng của khách hàng (bao gồm sản phẩm, lịch sử, hoàn trả và vận chuyển).
+ */
 export async function getCustomerOrder(userId, orderId) {
   const order = await repo.findCustomerOrderById(orderId, userId);
   if (!order) throw Errors.notFound('Order not found');
   return { ...order, ...(await repo.findOrderDetails(orderId)) };
 }
 
+/**
+ * Khách hàng hủy đơn hàng khi đơn còn ở trạng thái PENDING_PAYMENT hoặc PENDING_CONFIRMATION.
+ */
 export async function cancelCustomerOrder(userId, orderId, reason) {
   await withTransaction(async (conn) => {
     const order = await repo.lockCustomerOrderById(conn, orderId, userId);
@@ -429,6 +490,9 @@ export async function cancelCustomerOrder(userId, orderId, reason) {
   return { id: orderId, status: 'CANCELLED' };
 }
 
+/**
+ * Khách hàng xác nhận đã nhận hàng để chuyển đơn từ DELIVERED sang COMPLETED.
+ */
 export async function confirmCustomerReceipt(userId, orderId) {
   await withTransaction(async (conn) => {
     const order = await repo.lockCustomerOrderById(conn, orderId, userId);
@@ -441,6 +505,9 @@ export async function confirmCustomerReceipt(userId, orderId) {
   return { id: orderId, status: 'COMPLETED' };
 }
 
+/**
+ * Lấy danh sách đơn hàng cho quản trị viên kèm bộ lọc trạng thái, từ khóa và phân trang.
+ */
 export async function listAdminOrders(query) {
   const { page, limit, offset } = parsePagination(query);
   const status = typeof query.status === 'string' && query.status.trim() ? query.status.trim() : null;
@@ -449,12 +516,18 @@ export async function listAdminOrders(query) {
   return { rows, meta: { page, limit, total, summary } };
 }
 
+/**
+ * Lấy chi tiết một đơn hàng bất kỳ cho quản trị viên.
+ */
 export async function getAdminOrder(orderId) {
   const order = await repo.findAdminOrderById(orderId);
   if (!order) throw Errors.notFound('Order not found');
   return { ...order, ...(await repo.findOrderDetails(orderId)) };
 }
 
+/**
+ * Quản trị viên cập nhật trạng thái đơn hàng kèm ghi nhận audit log.
+ */
 export async function updateAdminOrderStatus(req, orderId, { toStatus, reason, receivedBack }) {
   await withTransaction(async (conn) => {
     const order = await repo.lockOrderById(conn, orderId);
@@ -465,6 +538,9 @@ export async function updateAdminOrderStatus(req, orderId, { toStatus, reason, r
   return { id: orderId, status: toStatus };
 }
 
+/**
+ * Cập nhật thông tin đơn vị vận chuyển và mã vận đơn cho đơn hàng đang giao.
+ */
 export async function updateOrderShipment(req, orderId, { carrier, trackingCode }) {
   await withTransaction(async (conn) => {
     const order = await repo.lockShippableOrder(conn, orderId);
@@ -476,15 +552,25 @@ export async function updateOrderShipment(req, orderId, { carrier, trackingCode 
   return { updated: true };
 }
 
-// Return operations
+// Nghiệp vụ hoàn trả hàng (Return operations)
+
+/**
+ * Lấy danh sách yêu cầu trả hàng của khách hàng.
+ */
 export async function listCustomerReturns(userId) {
   return repo.findCustomerReturns(userId);
 }
 
+/**
+ * Lấy phần trăm phí trả hàng áp dụng cho trường hợp lỗi/đổi ý từ phía khách hàng.
+ */
 export async function getReturnPolicy() {
   return { customerFeePercent: await repo.getReturnFeePercent(getPool()) };
 }
 
+/**
+ * Tính phí trả hàng và số tiền hoàn thực nhận theo basis points (làm tròn nửa lên).
+ */
 export function calculateReturnRefund(gross, rateBps) {
   const amount = BigInt(gross);
   if (amount < 0n || !Number.isInteger(rateBps) || rateBps < 0 || rateBps > 10000) {
@@ -494,67 +580,117 @@ export function calculateReturnRefund(gross, rateBps) {
   return { fee, net: amount - fee };
 }
 
-export async function createCustomerReturn(userId, { orderId, reason, reasonCategory, acceptedFeePercent, feeAccepted, items, refundBank }, files = []) {
-  if (files.length < 1 || files.length > 5) throw Errors.badRequest('Vui lòng đính kèm từ 1 đến 5 ảnh minh chứng');
+/**
+ * Tạo yêu cầu trả hàng cho khách hàng: tải ảnh minh chứng, mã hóa thông tin tài khoản nhận hoàn tiền,
+ * kiểm tra số lượng hợp lệ và phí trả hàng (nếu do khách hàng đổi ý) trước khi lưu DB.
+ */
+export async function createCustomerReturn(
+  userId,
+  { orderId, reason, reasonCategory, acceptedFeePercent, feeAccepted, items, refundBank },
+  files = []
+) {
+  if (files.length < 1 || files.length > 5) {
+    throw Errors.badRequest('Vui lòng đính kèm từ 1 đến 5 ảnh minh chứng');
+  }
   const existing = await repo.findCustomerOrderById(orderId, userId);
   if (!existing || !['DELIVERED', 'COMPLETED'].includes(existing.status)) {
     throw Errors.conflict('Order is not eligible for return');
   }
   const reasonCode = returnFeeApplies(reasonCategory) ? 'CUSTOMER_REASON' : 'STORE_FAULT';
-  const description = reason.trim() ? `${RETURN_REASON_LABELS[reasonCategory]}: ${reason.trim()}` : RETURN_REASON_LABELS[reasonCategory];
+  const description = reason.trim()
+    ? `${RETURN_REASON_LABELS[reasonCategory]}: ${reason.trim()}`
+    : RETURN_REASON_LABELS[reasonCategory];
   const bank = {
-    ciphertext: encryptBankDetails(refundBank), bankName: refundBank.bankName,
-    accountLast4: refundBank.accountNumber.slice(-4), accountHolder: refundBank.accountHolder,
+    ciphertext: encryptBankDetails(refundBank),
+    bankName: refundBank.bankName,
+    accountLast4: refundBank.accountNumber.slice(-4),
+    accountHolder: refundBank.accountHolder,
   };
   const id = await saveWithImages({
-    files, ownerUserId: userId, purpose: 'RETURN_EVIDENCE',
-    folder: `honloang/returns/${orderId}`, privateImages: true,
+    files,
+    ownerUserId: userId,
+    purpose: 'RETURN_EVIDENCE',
+    folder: `honloang/returns/${orderId}`,
+    privateImages: true,
     persist: async (conn, uploads) => {
-    const order = await repo.lockCustomerOrderById(conn, orderId, userId);
-    if (!order || !['DELIVERED', 'COMPLETED'].includes(order.status)) {
-      throw Errors.conflict('Order is not eligible for return');
-    }
-    if (new Set(items.map((i) => i.orderItemId)).size !== items.length) {
-      throw Errors.badRequest('Duplicate return item');
-    }
-    for (const item of items) {
-      const orderItem = await repo.findOrderItemForReturn(conn, item.orderItemId, orderId);
-      if (!orderItem) throw Errors.notFound('Order item not found');
-      const claimed = await repo.sumClaimedReturnQty(conn, item.orderItemId);
-      if (claimed + item.quantity > orderItem.quantity) {
-        throw Errors.conflict('Return quantity exceeds purchased quantity');
+      const order = await repo.lockCustomerOrderById(conn, orderId, userId);
+      if (!order || !['DELIVERED', 'COMPLETED'].includes(order.status)) {
+        throw Errors.conflict('Order is not eligible for return');
       }
-    }
-    const rate = reasonCode === 'CUSTOMER_REASON' ? await repo.getReturnFeePercent(conn) : 0;
-    if (reasonCode === 'CUSTOMER_REASON' && (!feeAccepted || acceptedFeePercent !== rate)) {
-      throw Errors.conflict('Return fee changed; review and accept the current fee');
-    }
-    const returnId = await repo.insertReturnRequest(conn, { orderId, userId, reason: description, reasonCode, reasonCategory, feeRateBps: Math.round(rate * 100), refundBank: bank });
-    for (const item of items) {
-      await repo.insertReturnItem(conn, { returnId, orderItemId: item.orderItemId, quantity: item.quantity });
-    }
-    for (const [index, upload] of uploads.entries()) {
-      const mediaId = await insertAttachment(conn, { ownerUserId: userId, purpose: 'RETURN_EVIDENCE', uploaded: upload });
-      await repo.insertReturnImage(conn, returnId, mediaId, index);
-    }
-    return returnId;
-  } });
+      if (new Set(items.map((i) => i.orderItemId)).size !== items.length) {
+        throw Errors.badRequest('Duplicate return item');
+      }
+      for (const item of items) {
+        const orderItem = await repo.findOrderItemForReturn(conn, item.orderItemId, orderId);
+        if (!orderItem) throw Errors.notFound('Order item not found');
+        const claimed = await repo.sumClaimedReturnQty(conn, item.orderItemId);
+        if (claimed + item.quantity > orderItem.quantity) {
+          throw Errors.conflict('Return quantity exceeds purchased quantity');
+        }
+      }
+      const rate = reasonCode === 'CUSTOMER_REASON' ? await repo.getReturnFeePercent(conn) : 0;
+      // Chặn trường hợp chính sách phí vừa thay đổi giữa lúc khách mở form và lúc gửi yêu cầu
+      if (reasonCode === 'CUSTOMER_REASON' && (!feeAccepted || acceptedFeePercent !== rate)) {
+        throw Errors.conflict('Return fee changed; review and accept the current fee');
+      }
+      const returnId = await repo.insertReturnRequest(conn, {
+        orderId,
+        userId,
+        reason: description,
+        reasonCode,
+        reasonCategory,
+        feeRateBps: Math.round(rate * 100),
+        refundBank: bank,
+      });
+      for (const item of items) {
+        await repo.insertReturnItem(conn, {
+          returnId,
+          orderItemId: item.orderItemId,
+          quantity: item.quantity,
+        });
+      }
+      for (const [index, upload] of uploads.entries()) {
+        const mediaId = await insertAttachment(conn, {
+          ownerUserId: userId,
+          purpose: 'RETURN_EVIDENCE',
+          uploaded: upload,
+        });
+        await repo.insertReturnImage(conn, returnId, mediaId, index);
+      }
+      return returnId;
+    },
+  });
   return { id, status: 'REQUESTED' };
 }
 
+/**
+ * Lấy danh sách yêu cầu trả hàng phân trang cho quản trị viên.
+ */
 export async function listAdminReturns(query = {}) {
   const { page, limit, offset } = parsePagination(query);
   const { rows, total } = await repo.findAdminReturns({ limit, offset });
   return { rows, meta: { page, limit, total } };
 }
 
+/**
+ * Lấy chi tiết một yêu cầu trả hàng cho quản trị viên.
+ */
 export async function getAdminReturnDetail(id) {
   const detail = await repo.findAdminReturnById(id);
   if (!detail) throw Errors.notFound('Return not found');
   return detail;
 }
 
-export async function updateAdminReturnStatus(req, returnId, { status, restock, reasonCode, note, carrier, trackingCode }) {
+/**
+ * Quản trị viên/nhân viên chuyển trạng thái yêu cầu trả hàng:
+ * kiểm tra quyền theo từng mốc, cập nhật vận chuyển thu hồi, nhập kho hàng hoàn
+ * và tạo yêu cầu hoàn tiền thủ công khi hàng đã được nhận lại (RECEIVED).
+ */
+export async function updateAdminReturnStatus(
+  req,
+  returnId,
+  { status, restock, reasonCode, note, carrier, trackingCode }
+) {
   if (!canManageReturnStatus(req.user, status)) throw Errors.forbidden('Role cannot update this return milestone');
   await withTransaction(async (conn) => {
     const row = await repo.lockReturnById(conn, returnId);
@@ -579,7 +715,12 @@ export async function updateAdminReturnStatus(req, returnId, { status, restock, 
       throw Errors.badRequest('Cần nêu rõ lý do đơn vị vận chuyển chưa lấy được hàng');
     }
     if (status === 'PICKUP_REQUESTED') {
-      await conn.query('UPDATE return_requests SET pickup_carrier = ?, pickup_tracking_code = ?, pickup_failure_reason = NULL, pickup_requested_at = NOW(3) WHERE id = ?', [carrier, trackingCode, returnId]);
+      await conn.query(
+        `UPDATE return_requests
+         SET pickup_carrier = ?, pickup_tracking_code = ?, pickup_failure_reason = NULL, pickup_requested_at = NOW(3)
+         WHERE id = ?`,
+        [carrier, trackingCode, returnId]
+      );
     }
     if (status === 'PICKUP_FAILED') {
       await conn.query('UPDATE return_requests SET pickup_failure_reason = ? WHERE id = ?', [note, returnId]);
@@ -616,8 +757,10 @@ export async function updateAdminReturnStatus(req, returnId, { status, restock, 
         const previousQty = await repo.sumPriorReceivedReturnQty(conn, item.order_item_id);
         const purchasedQty = BigInt(item.purchased_quantity);
         const allocated = BigInt(item.discount_allocated);
+        // Tính phần giảm giá đã phân bổ tương ứng với số lượng trả bằng hiệu lũy kế để không bị lệch làm tròn khi trả nhiều lần
         const discountShare =
-          (allocated * (previousQty + BigInt(item.quantity))) / purchasedQty - (allocated * previousQty) / purchasedQty;
+          (allocated * (previousQty + BigInt(item.quantity))) / purchasedQty -
+          (allocated * previousQty) / purchasedQty;
         const refundAmount = BigInt(item.unit_price) * BigInt(item.quantity) - discountShare;
         await repo.updateReturnItemRestock(conn, item.id, quantity, refundAmount);
         if (!quantity) continue;
@@ -681,12 +824,23 @@ export async function updateAdminReturnStatus(req, returnId, { status, restock, 
       ...(status === 'PICKUP_REQUESTED' ? { carrier, trackingCode } : {}),
     });
     if (['PICKUP_REQUESTED', 'PICKED_UP', 'PICKUP_FAILED'].includes(status)) {
-      await conn.query(`INSERT INTO notifications (user_id, type, title, body, order_id) VALUES (?, 'ORDER_STATUS', ?, ?, ?)`, [
-        row.user_id,
-        status === 'PICKUP_REQUESTED' ? 'Đơn vị vận chuyển đến lấy hàng hoàn' : status === 'PICKUP_FAILED' ? 'Chưa lấy được hàng hoàn' : 'Đơn vị vận chuyển đã lấy hàng hoàn',
-        status === 'PICKUP_REQUESTED' ? `Đơn vị ${carrier} sẽ đến lấy hàng hoàn. Mã vận đơn: ${trackingCode}.` : status === 'PICKUP_FAILED' ? `Chưa lấy được hàng hoàn: ${note}. Cửa hàng sẽ sắp xếp lại.` : `Đơn vị ${row.pickup_carrier} đã lấy hàng hoàn. Mã vận đơn: ${row.pickup_tracking_code}.`,
-        row.order_id,
-      ]);
+      const title =
+        status === 'PICKUP_REQUESTED'
+          ? 'Đơn vị vận chuyển đến lấy hàng hoàn'
+          : status === 'PICKUP_FAILED'
+            ? 'Chưa lấy được hàng hoàn'
+            : 'Đơn vị vận chuyển đã lấy hàng hoàn';
+      const body =
+        status === 'PICKUP_REQUESTED'
+          ? `Đơn vị ${carrier} sẽ đến lấy hàng hoàn. Mã vận đơn: ${trackingCode}.`
+          : status === 'PICKUP_FAILED'
+            ? `Chưa lấy được hàng hoàn: ${note}. Cửa hàng sẽ sắp xếp lại.`
+            : `Đơn vị ${row.pickup_carrier} đã lấy hàng hoàn. Mã vận đơn: ${row.pickup_tracking_code}.`;
+      await conn.query(
+        `INSERT INTO notifications (user_id, type, title, body, order_id)
+         VALUES (?, 'ORDER_STATUS', ?, ?, ?)`,
+        [row.user_id, title, body, row.order_id]
+      );
     }
   });
   return { id: returnId, status };

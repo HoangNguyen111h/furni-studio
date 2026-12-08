@@ -1,3 +1,6 @@
+/**
+ * Thanh bộ lọc danh sách sản phẩm theo từ khóa, danh mục và trạng thái bán.
+ */
 export function ProductFilters({ filters, categories, onChange }) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-wrap items-center gap-gutter-md">
